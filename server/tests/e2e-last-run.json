@@ -1,0 +1,260 @@
+{
+  "runId": "mx6351pz_4nva",
+  "timestamp": "2026-12-02T12:12:33.228Z",
+  "total": 25,
+  "passed": 14,
+  "failed": 11,
+  "results": [
+    {
+      "category": "Infrastructure",
+      "name": "Upstash Redis ping health check",
+      "status": "PASS",
+      "durationMs": 539,
+      "detail": "Redis health: connected"
+    },
+    {
+      "category": "Infrastructure",
+      "name": "Upstash Redis maxmemory_policy is noeviction",
+      "status": "PASS",
+      "durationMs": 1297,
+      "detail": "maxmemory_policy=noeviction"
+    },
+    {
+      "category": "Infrastructure",
+      "name": "Server startup logs Redis health and DB connection",
+      "status": "PASS",
+      "durationMs": 0,
+      "detail": "MongoDB + Redis startup health logs verified"
+    },
+    {
+      "category": "Infrastructure",
+      "name": "Root health endpoint & 404 handler",
+      "status": "PASS",
+      "durationMs": 38,
+      "detail": "GET / -> 200, unknown route -> 404"
+    },
+    {
+      "category": "Security",
+      "name": "Protected endpoint rejects missing/invalid JWT",
+      "status": "PASS",
+      "durationMs": 6,
+      "detail": "Missing & invalid JWT both returned 401"
+    },
+    {
+      "category": "OTP & Email",
+      "name": "Send registration OTP directly via Nodemailer SMTP (bypassing BullMQ)",
+      "status": "FAIL",
+      "durationMs": 1499,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Unable to send OTP email right now. Please try again later.\"} | stderr=SMTP verify warning: Invalid login: 525 5.7.1 Unauthorized IP address\n\n502 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:397:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:383:9)"
+    },
+    {
+      "category": "Auth Validation",
+      "name": "Invalid registration OTP & malformed inputs rejected",
+      "status": "PASS",
+      "durationMs": 573,
+      "detail": "Invalid email (400) & wrong OTP (400) rejected"
+    },
+    {
+      "category": "Auth",
+      "name": "Complete registration via verify-registration-otp for Users A, B, C",
+      "status": "PASS",
+      "durationMs": 3142,
+      "detail": "3 users registered via OTP verification; duplicate rejected (409)"
+    },
+    {
+      "category": "Auth",
+      "name": "User login (email, username, wrong password) & user-info",
+      "status": "PASS",
+      "durationMs": 1510,
+      "detail": "Users A/B/C authenticated via email, username, and loginCredential"
+    },
+    {
+      "category": "OTP & Email",
+      "name": "Forgot-password OTP direct SMTP request (bypassing BullMQ)",
+      "status": "FAIL",
+      "durationMs": 1320,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Unable to send OTP email right now. Please try again later.\"}\n\n502 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:489:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:482:9)"
+    },
+    {
+      "category": "Auth",
+      "name": "Forgot-password OTP verification, password reset & login check",
+      "status": "PASS",
+      "durationMs": 1233,
+      "detail": "Password reset verified and old password rejected"
+    },
+    {
+      "category": "WebSocket",
+      "name": "Reject unauthenticated and invalid-token socket connections",
+      "status": "PASS",
+      "durationMs": 50,
+      "detail": "Unauthenticated rejected, valid sockets A & B connected"
+    },
+    {
+      "category": "Friends & Invites",
+      "name": "Send friend request, receive WS event & notification, accept & verify",
+      "status": "FAIL",
+      "durationMs": 17585,
+      "error": "Error: Timed out waiting for socket event 'notification:received' (seen: friend:request_received,friend:list_updated)\n    at waitUntil (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:145:11)\n    at async C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:563:13\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:537:9)"
+    },
+    {
+      "category": "Teams",
+      "name": "Create team, enforce unauthorized socket room denial, invite & join",
+      "status": "FAIL",
+      "durationMs": 1204,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Error while sending team invitation\"}\n\n500 !== 201\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:624:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:587:9)"
+    },
+    {
+      "category": "Tasks & RBAC",
+      "name": "Create task, verify RBAC, WS real-time events, notifications & BullMQ email",
+      "status": "FAIL",
+      "durationMs": 441,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Assigned user must be a member or leader of the team\"}\n\n400 !== 201\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:713:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:676:9)"
+    },
+    {
+      "category": "Tasks",
+      "name": "Fetch team tasks, workspace board, member progress, update status & details, delete/restore",
+      "status": "FAIL",
+      "durationMs": 206,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n403 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:735:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:733:9)"
+    },
+    {
+      "category": "Pull Requests & BullMQ",
+      "name": "Submit PR, verify BullMQ notification & email workers, reject then accept PR",
+      "status": "FAIL",
+      "durationMs": 269,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n404 !== 403\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:821:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:815:9)"
+    },
+    {
+      "category": "Notifications",
+      "name": "Fetch notifications, mark single read, mark all read & verify WS sync",
+      "status": "PASS",
+      "durationMs": 1026,
+      "detail": "Marked 1 notifications read; unreadCount=0"
+    },
+    {
+      "category": "Settings - Profile & Privacy",
+      "name": "Update profile, enforce private visibility, verify public profile",
+      "status": "PASS",
+      "durationMs": 1845,
+      "detail": "Profile update & privacy enforcement (private=403, public=200) verified"
+    },
+    {
+      "category": "Settings - Appearance & Notification Prefs",
+      "name": "Get/update appearance and notification preferences",
+      "status": "PASS",
+      "durationMs": 921,
+      "detail": "Appearance (dark/right) and notification settings persisted"
+    },
+    {
+      "category": "Settings - Security & 2FA OTP Email",
+      "name": "2FA setup OTP direct SMTP request (bypassing BullMQ)",
+      "status": "FAIL",
+      "durationMs": 1433,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Unable to send OTP email right now. Please try again later.\"}\n\n502 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1007:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1002:9)"
+    },
+    {
+      "category": "Settings - Security & 2FA Flow",
+      "name": "Enable 2FA, verify 2FA login flow, disable 2FA, change password",
+      "status": "PASS",
+      "durationMs": 5229,
+      "detail": "2FA enable/verify/disable & password change verified (login2fa status=502)"
+    },
+    {
+      "category": "Settings - Account Email OTP",
+      "name": "Update email OTP direct SMTP request (bypassing BullMQ)",
+      "status": "FAIL",
+      "durationMs": 1670,
+      "error": "AssertionError [ERR_ASSERTION]: {\"success\":false,\"message\":\"Unable to send OTP email right now. Please try again later.\"}\n\n502 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1076:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1068:9)"
+    },
+    {
+      "category": "Settings - Account & Integrations",
+      "name": "Verify email update, deactivate & reactivate, check integrations",
+      "status": "FAIL",
+      "durationMs": 1924,
+      "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /github\\.com\\/login\\/oauth\\/authorize/. Input:\n\n''\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1108:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1080:9)"
+    },
+    {
+      "category": "Cleanup & Lifecycle",
+      "name": "Leave/delete team & delete test user accounts",
+      "status": "FAIL",
+      "durationMs": 119,
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n403 !== 200\n\n    at C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1118:20\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at async runTest (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:96:24)\n    at async main (C:\\Users\\manth\\Project_Management_System\\server\\tests\\e2e.full.js:1116:9)"
+    }
+  ],
+  "queueEventLog": {
+    "email": [],
+    "notification": [
+      {
+        "type": "completed",
+        "jobId": "2",
+        "at": 1796213518905
+      },
+      {
+        "type": "completed",
+        "jobId": "3",
+        "at": 1796213520031
+      }
+    ]
+  },
+  "socketSummary": {
+    "userA": [
+      "friend:list_updated",
+      "friend:request_responded",
+      "notification:received"
+    ],
+    "userB": [
+      "friend:request_received",
+      "friend:list_updated",
+      "team:subscription_error",
+      "notification:marked_read",
+      "notification:all_marked_read",
+      "user:deactivated"
+    ]
+  },
+  "serverStdoutTail": [
+    "\u001b[0mPOST /api/tasks/create \u001b[33m403\u001b[0m 126.623 ms - 74\u001b[0m",
+    "\u001b[0mPOST /api/tasks/create \u001b[33m400\u001b[0m 166.639 ms - 52\u001b[0m",
+    "\u001b[0mPOST /api/tasks/create \u001b[33m400\u001b[0m 127.695 ms - 82\u001b[0m",
+    "\u001b[0mGET /api/tasks/team-task/6b100b1ebbcd26cfe2a084a8 \u001b[33m403\u001b[0m 200.888 ms - 62\u001b[0m",
+    "\u001b[0mPOST /api/pull-requests/create \u001b[33m404\u001b[0m 263.818 ms - 44\u001b[0m",
+    "\u001b[0mGET /api/notifications/my-notifications \u001b[32m200\u001b[0m 303.120 ms - 568\u001b[0m",
+    "\u001b[0mPUT /api/notifications/mark-read/6b100b0d03f75cb0b2ac5d0f \u001b[32m200\u001b[0m 203.428 ms - 56\u001b[0m",
+    "\u001b[0mPUT /api/notifications/mark-all-read \u001b[32m200\u001b[0m 200.124 ms - 61\u001b[0m",
+    "\u001b[0mGET /api/notifications/ \u001b[32m200\u001b[0m 302.453 ms - 567\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-profile \u001b[33m401\u001b[0m 293.801 ms - 74\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-profile \u001b[32m200\u001b[0m 246.739 ms - -\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-privacy-settings \u001b[32m200\u001b[0m 195.860 ms - 178\u001b[0m",
+    "\u001b[0mGET /api/settings/profile/e2e_b_mx6351pz_4nva \u001b[33m403\u001b[0m 201.404 ms - 54\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-privacy-settings \u001b[32m200\u001b[0m 200.543 ms - 177\u001b[0m",
+    "\u001b[0mGET /api/settings/get-privacy-settings \u001b[32m200\u001b[0m 267.137 ms - 177\u001b[0m",
+    "\u001b[0mGET /api/settings/profile/e2e_b_mx6351pz_4nva \u001b[32m200\u001b[0m 410.362 ms - 381\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-appearance-settings \u001b[33m400\u001b[0m 95.768 ms - 49\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-appearance-settings \u001b[32m200\u001b[0m 200.164 ms - 133\u001b[0m",
+    "\u001b[0mGET /api/settings/get-appearance-settings \u001b[32m200\u001b[0m 199.934 ms - 80\u001b[0m",
+    "\u001b[0mPUT /api/settings/update-notification-settings \u001b[32m200\u001b[0m 199.658 ms - 183\u001b[0m",
+    "\u001b[0mGET /api/settings/get-notification-settings \u001b[32m200\u001b[0m 200.461 ms - 183\u001b[0m",
+    "\u001b[0mPOST /api/settings/2fa-setup \u001b[31m502\u001b[0m 1426.320 ms - 89\u001b[0m",
+    "\u001b[0mPOST /api/settings/2fa-verify-enable \u001b[32m200\u001b[0m 508.319 ms - 75\u001b[0m",
+    "\u001b[0mGET /api/settings/2fa-status \u001b[32m200\u001b[0m 124.348 ms - 40\u001b[0m",
+    "\u001b[0mPOST /api/auth/login \u001b[31m502\u001b[0m 2243.425 ms - 89\u001b[0m",
+    "\u001b[0mPOST /api/auth/verify-login-2fa \u001b[32m200\u001b[0m 339.670 ms - 238\u001b[0m",
+    "\u001b[0mPOST /api/settings/2fa-verify-disable \u001b[32m200\u001b[0m 611.736 ms - 76\u001b[0m",
+    "\u001b[0mPATCH /api/settings/change-password \u001b[32m200\u001b[0m 580.384 ms - 58\u001b[0m",
+    "\u001b[0mPOST /api/settings/update-email/request-otp \u001b[31m502\u001b[0m 1666.810 ms - 89\u001b[0m",
+    "\u001b[0mPOST /api/settings/update-email/verify-otp \u001b[32m200\u001b[0m 814.829 ms - 55\u001b[0m",
+    "\u001b[0mPOST /api/settings/deactivate-account \u001b[32m200\u001b[0m 235.859 ms - 143\u001b[0m",
+    "\u001b[0mPOST /api/auth/login \u001b[32m200\u001b[0m 272.191 ms - 234\u001b[0m",
+    "\u001b[0mGET /api/settings/integrations/status \u001b[32m200\u001b[0m 211.986 ms - 272\u001b[0m",
+    "\u001b[0mGET /api/settings/integrations/github/connect \u001b[32m200\u001b[0m 98.776 ms - 464\u001b[0m",
+    "\u001b[0mDELETE /api/teams/leave/6b100b1ebbcd26cfe2a084a8 \u001b[33m403\u001b[0m 114.652 ms - 62\u001b[0m"
+  ],
+  "serverStderrTail": [
+    "SMTP verify warning: Invalid login: 525 5.7.1 Unauthorized IP address",
+    "(node:24032) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.",
+    "(Use `node --trace-warnings ...` to show where the warning was created)",
+    "(node:24032) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.",
+    "(node:24032) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.",
+    "(node:24032) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.",
+    "(node:24032) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead."
+  ]
+}

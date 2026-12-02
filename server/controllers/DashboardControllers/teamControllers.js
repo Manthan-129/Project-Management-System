@@ -186,8 +186,10 @@ const sendTeamInvitation= async (req, res) => {
             message: trimmedMessage || '',
         })
 
-        await invitation.populate('team', 'name title description').
-        populate('sender', 'firstName lastName username profilePicture');
+        await invitation.populate([
+            { path: 'team', select: 'name title description' },
+            { path: 'sender', select: 'firstName lastName username profilePicture' },
+        ]);
         
         await createNotification({
             recipient: receiver._id,
