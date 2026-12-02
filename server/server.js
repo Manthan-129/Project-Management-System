@@ -10,6 +10,7 @@ const rateLimit = require("express-rate-limit");
 
 const { connectDB } = require("./configs/db");
 const { connectCloudinary } = require("./configs/cloudinary");
+const { checkRedisHealth } = require("./configs/redis");
 const { initSocket } = require("./configs/socket");
 const { initEmailQueue, closeEmailQueue } = require("./queues/emailQueue");
 const { initEmailWorker, closeEmailWorker } = require("./workers/emailWorker");
@@ -108,6 +109,7 @@ const startServer = async () => {
     try {
         await connectDB();
         connectCloudinary();
+        await checkRedisHealth();
 
         // Initialize BullMQ queues and background workers
         initEmailQueue();

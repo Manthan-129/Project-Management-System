@@ -1,5 +1,5 @@
 const { Worker } = require("bullmq");
-const { getRedisConfig, isRedisConfigured, getQueuePrefix } = require("../configs/redis");
+const { getRedisConfig, isRedisConfigured, getQueuePrefix, getWorkerOptions } = require("../configs/redis");
 const { getTransporter } = require("../configs/nodemailer");
 
 const QUEUE_NAME = "email-queue";
@@ -30,6 +30,7 @@ const initEmailWorker = (redisConfig) => {
                 connection,
                 prefix: getQueuePrefix(),
                 concurrency: 5,
+                ...getWorkerOptions(),
             }
         );
 

@@ -3,7 +3,7 @@ require('dotenv').config();
 const User = require("../../models/User");
 const OTP = require("../../models/OTP");
 const bcrypt = require("bcrypt");
-const { enqueueEmail } = require("../../queues/emailQueue");
+const { issueOtp } = require("../../services/otpService");
 const { getSenderAddress } = require("../../configs/nodemailer");
 const { twoFactorTemplateEnable, twoFactorTemplateDisable } = require("../../utils/emailTemplates");
 
@@ -79,32 +79,28 @@ const setupTwoFactorAuthentication = async (req, res) => {
             return res.status(400).json({ success: false, message: "Two-factor authentication is already enabled" });
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-        const otpHash = await bcrypt.hash(otp, 10);
-
-        await OTP.deleteMany({ email: user.email, purpose: TWO_FACTOR_ENABLE_PURPOSE });
-
-        await OTP.create({
+        await issueOtp({
             email: user.email,
             purpose: TWO_FACTOR_ENABLE_PURPOSE,
-            otp: otpHash,
-            expiresAt: new Date(Date.now() + TWO_FACTOR_OTP_EXPIRY_MINUTES * 60 * 1000),
-        });
-
-        const template = twoFactorTemplateEnable(otp, TWO_FACTOR_OTP_EXPIRY_MINUTES);
-
-        enqueueEmail({
-            from: getSenderAddress("DevDash Security"),
-            to: user.email,
-            subject: template.subject,
-            text: template.html.replace(/<[^>]+>/g, ''),
-            html: template.html,
+            expiryMinutes: TWO_FACTOR_OTP_EXPIRY_MINUTES,
+            buildMailOptions: (otp, expiresInMinutes) => {
+                const template = twoFactorTemplateEnable(otp, expiresInMinutes);
+                return {
+                    from: getSenderAddress("DevDash Security"),
+                    to: user.email,
+                    subject: template.subject,
+                    text: template.html.replace(/<[^>]+>/g, ''),
+                    html: template.html,
+                };
+            },
         });
 
         return res.status(200).json({ success: true, message: "OTP sent to email for 2FA setup" });
 
     } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ success: false, message: error.message });
+        }
         return res.status(500).json({ success: false, message: "Error in Setup Two Factor Authentication Function" });
     }
 };
@@ -170,32 +166,28 @@ const disableTwoFactorAuthentication = async (req, res) => {
             return res.status(400).json({ success: false, message: "Two-factor authentication is not enabled" });
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-        const otpHash = await bcrypt.hash(otp, 10);
-
-        await OTP.deleteMany({ email: user.email, purpose: TWO_FACTOR_DISABLE_PURPOSE });
-
-        await OTP.create({
+        await issueOtp({
             email: user.email,
             purpose: TWO_FACTOR_DISABLE_PURPOSE,
-            otp: otpHash,
-            expiresAt: new Date(Date.now() + TWO_FACTOR_OTP_EXPIRY_MINUTES * 60 * 1000),
-        });
-
-        const template = twoFactorTemplateDisable(otp, TWO_FACTOR_OTP_EXPIRY_MINUTES);
-
-        enqueueEmail({
-            from: getSenderAddress("DevDash Security"),
-            to: user.email,
-            subject: template.subject,
-            text: template.html.replace(/<[^>]+>/g, ''),
-            html: template.html,
+            expiryMinutes: TWO_FACTOR_OTP_EXPIRY_MINUTES,
+            buildMailOptions: (otp, expiresInMinutes) => {
+                const template = twoFactorTemplateDisable(otp, expiresInMinutes);
+                return {
+                    from: getSenderAddress("DevDash Security"),
+                    to: user.email,
+                    subject: template.subject,
+                    text: template.html.replace(/<[^>]+>/g, ''),
+                    html: template.html,
+                };
+            },
         });
 
         return res.status(200).json({ success: true, message: "OTP sent to email for 2FA disable" });
 
     } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ success: false, message: error.message });
+        }
         return res.status(500).json({ success: false, message: "Error in Disable Two Factor Authentication Function" });
     }
 };

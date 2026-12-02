@@ -11,7 +11,7 @@ const User = require('../../models/User');
 const OTP = require('../../models/OTP');
 const bcrypt = require('bcrypt');
 const validator = require('validator');
-const { enqueueEmail } = require('../../queues/emailQueue');
+const { issueOtp } = require('../../services/otpService');
 const { getSenderAddress } = require('../../configs/nodemailer');
 const { updateEmailTemplate } = require('../../utils/emailTemplates.js');
 const { runInTransaction } = require('../../utils/transactionHelper.js');
@@ -46,32 +46,28 @@ const updateUserEmailOTPRequest = async (req, res) => {
             return res.status(409).json({ success: false, message: "Email is already in use by another account" });
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-        const otpHash = await bcrypt.hash(otp, 10);
-
-        await OTP.deleteMany({ email: newEmail, purpose: UPDATE_EMAIL_PURPOSE });
-        await OTP.create({
+        await issueOtp({
             email: newEmail,
             purpose: UPDATE_EMAIL_PURPOSE,
-            otp: otpHash,
-            expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+            expiryMinutes: 5,
+            buildMailOptions: (otp, expiresInMinutes) => {
+                const tmpl = updateEmailTemplate(otp, expiresInMinutes);
+                return {
+                    from: getSenderAddress("DevDash Support"),
+                    to: newEmail,
+                    subject: tmpl.subject,
+                    text: tmpl.html.replace(/<[^>]+>/g, ''),
+                    html: tmpl.html,
+                };
+            },
         });
-
-        const tmpl = updateEmailTemplate(otp, 5);
-        const mailOptions = {
-            from: getSenderAddress("DevDash Support"),
-            to: newEmail,
-            subject: tmpl.subject,
-            text: tmpl.html.replace(/<[^>]+>/g, ''),
-            html: tmpl.html,
-        };
-
-        enqueueEmail(mailOptions);
 
         return res.status(200).json({ success: true, message: "OTP sent to new email for verification" });
 
     } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ success: false, message: error.message });
+        }
         return res.status(500).json({ success: false, message: "Error in Update User Email OTP Request" });
     }
 };

@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { issueOtp, verifyOtp } = require('../services/otpService');
+const { issueOtp, verifyOtp, sendOtpEmailDirect } = require('../services/otpService');
+const { EmailConfigError } = require('../configs/emailConfig');
 
 const createOtpModel = () => {
     const state = {
@@ -133,4 +134,39 @@ test('verifyOtp handles valid OTP and deletes record', async () => {
 
     assert.deepEqual(result, { valid: true });
     assert.equal(otpModel.state.deletedOne.length, 1);
+});
+
+test('sendOtpEmailDirect sends directly via transporter and maps errors', async () => {
+    const sent = [];
+    await sendOtpEmailDirect(
+        { to: 'user@example.com', subject: 'OTP' },
+        () => ({
+            sendMail: async (mailOptions) => {
+                sent.push(mailOptions);
+            },
+        })
+    );
+    assert.equal(sent.length, 1);
+
+    await assert.rejects(
+        sendOtpEmailDirect(
+            { to: 'user@example.com' },
+            () => {
+                throw new EmailConfigError('Missing SMTP config');
+            }
+        ),
+        (err) => err.status === 503 && /Missing SMTP config/.test(err.message)
+    );
+
+    await assert.rejects(
+        sendOtpEmailDirect(
+            { to: 'user@example.com' },
+            () => ({
+                sendMail: async () => {
+                    throw new Error('connection refused');
+                },
+            })
+        ),
+        (err) => err.status === 502 && /Unable to send OTP email/.test(err.message)
+    );
 });

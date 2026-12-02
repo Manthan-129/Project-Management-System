@@ -2,9 +2,7 @@ const User = require('../models/User');
 const bcrypt= require('bcrypt');
 const jwt= require('jsonwebtoken');
 const validator= require('validator');
-const { enqueueEmail } = require('../queues/emailQueue');
 const { getSenderAddress } = require('../configs/nodemailer');
-const { EmailConfigError } = require('../configs/emailConfig');
 const { issueOtp, verifyOtp } = require('../services/otpService');
 const {registrationTemplate, forgetPasswordTemplate, twoFactorTemplate}= require('../utils/emailTemplates.js');
 
@@ -12,22 +10,6 @@ const JWT_SECRET_KEY = process.env.JWT_SECRET_KEY;
 const REGISTRATION_OTP_PURPOSE = process.env.OTP_PURPOSE_REGISTRATION || 'registration';
 const LOGIN_2FA_OTP_PURPOSE = process.env.OTP_PURPOSE_LOGIN_2FA || 'login_2fa';
 const FORGET_PASSWORD_OTP_PURPOSE = process.env.OTP_PURPOSE_FORGET_PASSWORD || 'forget_password';
-
-const sendOtpEmailOrThrow = async (mailOptions) => {
-    try {
-        await enqueueEmail(mailOptions, { requireDelivery: true });
-    } catch (error) {
-        if (error instanceof EmailConfigError) {
-            const configError = new Error(error.message);
-            configError.status = 503;
-            throw configError;
-        }
-
-        const deliveryError = new Error("Unable to send OTP email right now. Please try again later.");
-        deliveryError.status = 502;
-        throw deliveryError;
-    }
-};
 
 // Create a Token 
 const createToken = (id)=>{
@@ -76,7 +58,6 @@ const sendRegistrationOTP= async (req, res)=>{
         await issueOtp({
             email,
             purpose: REGISTRATION_OTP_PURPOSE,
-            sendEmail: sendOtpEmailOrThrow,
             buildMailOptions: (otp, expiresInMinutes) => {
                 const tmpl = registrationTemplate(otp, expiresInMinutes);
                 return {
@@ -203,7 +184,6 @@ const loginUser= async (req, res)=>{
             await issueOtp({
                 email: user.email,
                 purpose: LOGIN_2FA_OTP_PURPOSE,
-                sendEmail: sendOtpEmailOrThrow,
                 buildMailOptions: (otp, expiresInMinutes) => {
                     const mailTemplate = twoFactorTemplate(otp, expiresInMinutes, 'login verification');
                     return {
@@ -329,7 +309,6 @@ const forgetPasswordOTPRequest= async (req, res)=>{
         await issueOtp({
             email,
             purpose: FORGET_PASSWORD_OTP_PURPOSE,
-            sendEmail: sendOtpEmailOrThrow,
             buildMailOptions: (otp, expiresInMinutes) => {
                 const tmpl = forgetPasswordTemplate(otp, expiresInMinutes);
                 return {

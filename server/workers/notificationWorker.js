@@ -1,5 +1,5 @@
 const { Worker } = require("bullmq");
-const { getRedisConfig, isRedisConfigured, getQueuePrefix } = require("../configs/redis");
+const { getRedisConfig, isRedisConfigured, getQueuePrefix, getWorkerOptions } = require("../configs/redis");
 const Notification = require("../models/Notification");
 const { emitToUser } = require("../configs/socket");
 
@@ -70,6 +70,7 @@ const initNotificationWorker = (redisConfig) => {
                 connection,
                 prefix: getQueuePrefix(),
                 concurrency: 5,
+                ...getWorkerOptions(),
             }
         );
 
