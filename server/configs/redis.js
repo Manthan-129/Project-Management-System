@@ -2,6 +2,8 @@ const Redis = require("ioredis");
 
 const REDIS_PING_TIMEOUT_MS = 3000;
 const DEFAULT_REDIS_PORT = 6379;
+const DEFAULT_WORKER_DRAIN_DELAY_SECONDS = 60;
+const DEFAULT_WORKER_STALLED_INTERVAL_MS = 300000;
 
 const parsePositiveInteger = (value, fallback) => {
     const parsed = Number.parseInt(value, 10);
@@ -28,6 +30,21 @@ const isRedisConfigured = (env = process.env) => {
 };
 
 const getQueuePrefix = (env = process.env) => env.QUEUE_PREFIX || env.REDIS_KEY_PREFIX || "devdash";
+
+/**
+ * Returns BullMQ Worker polling intervals tuned to minimize idle Redis commands
+ * on managed free-tier instances (e.g. Upstash) while keeping job wakeup instant.
+ */
+const getWorkerOptions = (env = process.env) => ({
+    drainDelay: parsePositiveInteger(
+        env.BULLMQ_DRAIN_DELAY_SECONDS,
+        DEFAULT_WORKER_DRAIN_DELAY_SECONDS
+    ),
+    stalledInterval: parsePositiveInteger(
+        env.BULLMQ_STALLED_INTERVAL_MS,
+        DEFAULT_WORKER_STALLED_INTERVAL_MS
+    ),
+});
 
 const getRedisConfig = (env = process.env) => {
     if (!isRedisConfigured(env)) {
@@ -114,8 +131,11 @@ const checkRedisHealth = async ({
 
 module.exports = {
     DEFAULT_REDIS_PORT,
+    DEFAULT_WORKER_DRAIN_DELAY_SECONDS,
+    DEFAULT_WORKER_STALLED_INTERVAL_MS,
     isRedisConfigured,
     getQueuePrefix,
+    getWorkerOptions,
     parseRedisUrlToOptions,
     parsePositiveInteger,
     getRedisConfig,
