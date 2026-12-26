@@ -23,6 +23,12 @@ const sendOtpEmailDirect = async (mailOptions, getMailer = getTransporter) => {
             throw configError;
         }
 
+        console.error(
+            "Direct OTP email delivery failed:",
+            error?.code || "",
+            error?.response || error?.message || error
+        );
+
         const deliveryError = new Error("Unable to send OTP email right now. Please try again later.");
         deliveryError.status = 502;
         throw deliveryError;
@@ -39,14 +45,16 @@ const issueOtp = async ({
     hash = bcrypt.hash,
     now = Date.now,
 }) => {
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const normalizedPurpose = String(purpose || "").trim();
     const otpCode = generateNumericOtp();
     const otpHash = await hash(otpCode, 10);
 
-    await otpModel.deleteMany({ email, purpose });
+    await otpModel.deleteMany({ email: normalizedEmail, purpose: normalizedPurpose });
 
     await otpModel.create({
-        email,
-        purpose,
+        email: normalizedEmail,
+        purpose: normalizedPurpose,
         otp: otpHash,
         expiresAt: new Date(now() + expiryMinutes * 60 * 1000),
     });
@@ -55,7 +63,7 @@ const issueOtp = async ({
         const mailOptions = buildMailOptions(otpCode, expiryMinutes);
         await sendEmail(mailOptions);
     } catch (error) {
-        await otpModel.deleteMany({ email, purpose });
+        await otpModel.deleteMany({ email: normalizedEmail, purpose: normalizedPurpose });
         throw error;
     }
 
@@ -70,7 +78,13 @@ const verifyOtp = async ({
     compare = bcrypt.compare,
     now = () => new Date(),
 }) => {
-    const otpRecord = await otpModel.findOne({ email, purpose }).sort({ createdAt: -1 });
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const normalizedPurpose = String(purpose || "").trim();
+    const normalizedOtp = String(otp ?? "").trim();
+
+    const otpRecord = await otpModel
+        .findOne({ email: normalizedEmail, purpose: normalizedPurpose })
+        .sort({ createdAt: -1 });
 
     if (!otpRecord) {
         return { valid: false, reason: "missing" };
@@ -81,7 +95,11 @@ const verifyOtp = async ({
         return { valid: false, reason: "expired" };
     }
 
-    const isMatch = await compare(otp, otpRecord.otp);
+    if (!normalizedOtp) {
+        return { valid: false, reason: "invalid" };
+    }
+
+    const isMatch = await compare(normalizedOtp, otpRecord.otp);
     if (!isMatch) {
         return { valid: false, reason: "invalid" };
     }

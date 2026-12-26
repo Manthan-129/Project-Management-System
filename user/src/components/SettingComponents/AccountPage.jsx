@@ -81,6 +81,7 @@ const AccountPage = () => {
             );
 
             if (data?.success) {
+                toast.success(data.message || (requestType === 'resend' ? 'OTP resent to your new email' : 'OTP sent to your new email'));
                 return true;
             }
         } catch (error) {
@@ -144,6 +145,7 @@ const AccountPage = () => {
                 setNewEmail('');
                 setOtp('');
                 setPassword('');
+                toast.success(data.message || 'Email updated successfully');
             }
         }catch(error){
             if (error?.response?.status === 401) {

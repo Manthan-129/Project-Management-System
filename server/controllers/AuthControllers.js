@@ -7,9 +7,9 @@ const { issueOtp, verifyOtp } = require('../services/otpService');
 const {registrationTemplate, forgetPasswordTemplate, twoFactorTemplate}= require('../utils/emailTemplates.js');
 
 const JWT_SECRET_KEY = process.env.JWT_SECRET_KEY;
-const REGISTRATION_OTP_PURPOSE = process.env.OTP_PURPOSE_REGISTRATION || 'registration';
-const LOGIN_2FA_OTP_PURPOSE = process.env.OTP_PURPOSE_LOGIN_2FA || 'login_2fa';
-const FORGET_PASSWORD_OTP_PURPOSE = process.env.OTP_PURPOSE_FORGET_PASSWORD || 'forget_password';
+const REGISTRATION_OTP_PURPOSE = process.env.OTP_PURPOSE_REGISTRATION?.trim() || 'registration';
+const LOGIN_2FA_OTP_PURPOSE = process.env.OTP_PURPOSE_LOGIN_2FA?.trim() || 'login_2fa';
+const FORGET_PASSWORD_OTP_PURPOSE = process.env.OTP_PURPOSE_FORGET_PASSWORD?.trim() || 'forget_password';
 
 // Create a Token 
 const createToken = (id)=>{
@@ -64,6 +64,7 @@ const sendRegistrationOTP= async (req, res)=>{
                     from: getSenderAddress("DevDash Support"),
                     to: email,
                     subject: tmpl.subject,
+                    text: tmpl.html.replace(/<[^>]+>/g, ''),
                     html: tmpl.html,
                 };
             },
@@ -93,6 +94,16 @@ const verifyRegistrationOTP= async (req, res)=>{
 
         const email = rawEmail.trim().toLowerCase();
         const username = rawUsername.trim();
+        const trimmedFirstName = String(firstName).trim();
+        const trimmedLastName = String(lastName).trim();
+
+        if(!trimmedFirstName || !trimmedLastName || !username){
+            return res.status(400).json({success: false, message: "All fields are required"});
+        }
+
+        if(String(password).length < 6){
+            return res.status(400).json({success: false, message: "Password must be at least 6 characters"});
+        }
 
         if(!validator.isEmail(email)){
             return res.status(400).json({success: false, message: "Please enter a valid email address"});
@@ -122,7 +133,7 @@ const verifyRegistrationOTP= async (req, res)=>{
         const hashPassword= await bcrypt.hash(password, 10);
 
         const newUser= await User.create({
-            firstName, lastName, email, username, password: hashPassword
+            firstName: trimmedFirstName, lastName: trimmedLastName, email, username, password: hashPassword
         });
 
         const token= createToken(newUser._id);
@@ -190,6 +201,7 @@ const loginUser= async (req, res)=>{
                         from: getSenderAddress("DevDash Security"),
                         to: user.email,
                         subject: mailTemplate.subject,
+                        text: mailTemplate.html.replace(/<[^>]+>/g, ''),
                         html: mailTemplate.html,
                     };
                 },
@@ -223,7 +235,12 @@ const verifyLoginTwoFactor= async (req, res)=>{
         let userId = req.userId;
 
         if(!userId && twoFactorToken){
-            const decoded = jwt.verify(twoFactorToken, JWT_SECRET_KEY);
+            let decoded;
+            try {
+                decoded = jwt.verify(twoFactorToken, JWT_SECRET_KEY);
+            } catch {
+                return res.status(401).json({success: false, message: "2FA session expired. Please login again."});
+            }
             if(decoded.purpose !== 'login_2fa'){
                 return res.status(401).json({success: false, message: "Invalid 2FA session"});
             }
@@ -241,7 +258,7 @@ const verifyLoginTwoFactor= async (req, res)=>{
         }
 
         if(!user && email){
-            user = await User.findOne({email});
+            user = await User.findOne({email: String(email).trim().toLowerCase()});
         }
         
         if(!user){  
@@ -315,6 +332,7 @@ const forgetPasswordOTPRequest= async (req, res)=>{
                     from: getSenderAddress("DevDash Support"),
                     to: email,
                     subject: tmpl.subject,
+                    text: tmpl.html.replace(/<[^>]+>/g, ''),
                     html: tmpl.html,
                 };
             },

@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'react-toastify'
 import api from '../../api/axiosInstance'
 import OTP from '../../components/AuthComponents/OTP'
-import Loading from '../../components/LoadingPage'
 import { AppContext } from '../../context/AppContext'
 
 const LoginPage = () => {
@@ -82,8 +81,6 @@ const LoginPage = () => {
             ? 'Enter the 6-digit code sent to your email to finish signing in.'
             : 'Enter your credentials to continue';
     }, [openOtp]);
-
-    if (loading) return <Loading />
 
     const onSubmit = async (data) => {
         try {
@@ -347,7 +344,9 @@ const LoginPage = () => {
             {openOtp && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-                    onClick={() => setOpenOtp(false)}
+                    onClick={() => {
+                        if (!loading) setOpenOtp(false);
+                    }}
                 >
                     <div
                         className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all dark:border-slate-800 dark:bg-slate-900"

@@ -8,11 +8,12 @@ import OTP from '../AuthComponents/OTP'
 import api from '../../api/axiosInstance.js'
 
 const SecurityPage = () => {
-    const { user, authHeaders, logout } = useContext(AppContext)
+    const { user, setUser, authHeaders, logout } = useContext(AppContext)
 
     const [isFetchingStatus, setIsFetchingStatus] = useState(false)
     const [isChangingPassword, setIsChangingPassword] = useState(false)
     const [isRequestingTwoFAOtp, setIsRequestingTwoFAOtp] = useState(false)
+    const [isResendingTwoFAOtp, setIsResendingTwoFAOtp] = useState(false)
     const [isVerifyingTwoFA, setIsVerifyingTwoFA] = useState(false)
 
     const { register, handleSubmit, formState: { errors }, watch, resetField } = useForm()
@@ -53,6 +54,7 @@ const SecurityPage = () => {
             )
 
             if (response?.success) {
+                toast.success(response.message || 'Password changed successfully')
                 resetField('currentPassword')
                 resetField('newPassword')
                 resetField('confirmNewPassword')
@@ -71,10 +73,14 @@ const SecurityPage = () => {
         }
     }
 
-    const handleEnableOrDisable2FA = async () => {
+    const requestTwoFAOtp = async (mode, isResend = false) => {
         try {
-            setIsRequestingTwoFAOtp(true)
-            const endpoint = twoFAEnabled ? '/settings/2fa/disable-request' : '/settings/2fa/setup'
+            if (isResend) {
+                setIsResendingTwoFAOtp(true)
+            } else {
+                setIsRequestingTwoFAOtp(true)
+            }
+            const endpoint = mode === 'disable' ? '/settings/2fa/disable-request' : '/settings/2fa/setup'
             const { data } = await api.post(
                 endpoint,
                 {},
@@ -84,9 +90,10 @@ const SecurityPage = () => {
             )
 
             if (data?.success) {
-                setTwoFAMode(twoFAEnabled ? 'disable' : 'enable')
+                setTwoFAMode(mode)
                 setShow2FASetup(true)
                 setOtp('')
+                toast.success(data.message || 'OTP sent to your email')
             }
         } catch (error) {
             if (error?.response?.status === 401) {
@@ -95,8 +102,16 @@ const SecurityPage = () => {
             }
             toast.error(getErrorMessage(error, 'Failed to process 2FA request'))
         } finally {
-            setIsRequestingTwoFAOtp(false)
+            if (isResend) {
+                setIsResendingTwoFAOtp(false)
+            } else {
+                setIsRequestingTwoFAOtp(false)
+            }
         }
+    }
+
+    const handleEnableOrDisable2FA = async () => {
+        await requestTwoFAOtp(twoFAEnabled ? 'disable' : 'enable', false)
     }
 
     const handleVerify2FA = async () => {
@@ -117,9 +132,12 @@ const SecurityPage = () => {
             )
 
             if (data?.success) {
-                setTwoFAEnabled(twoFAMode === 'enable')
+                const nextEnabled = twoFAMode === 'enable'
+                setTwoFAEnabled(nextEnabled)
+                setUser((prev) => (prev ? { ...prev, twoFactorEnabled: nextEnabled } : prev))
                 setShow2FASetup(false)
                 setOtp('')
+                toast.success(data.message || (nextEnabled ? 'Two-factor authentication enabled' : 'Two-factor authentication disabled'))
             }
         } catch (error) {
             if (error?.response?.status === 401) {
@@ -307,18 +325,26 @@ const SecurityPage = () => {
                         : 'We have dispatched a verification code to your registered email address. Please enter it below to disable 2FA.'}
                 </p>
 
-                <div className="py-1">
+                <div className="py-1 flex flex-col items-center gap-3">
                     <OTP value={otp} onChange={setOtp} />
+                    <button
+                        type="button"
+                        onClick={() => requestTwoFAOtp(twoFAMode, true)}
+                        disabled={isResendingTwoFAOtp || isVerifyingTwoFA}
+                        className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 disabled:opacity-50"
+                    >
+                        {isResendingTwoFAOtp ? 'Resending OTP...' : 'Resend OTP'}
+                    </button>
                 </div>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#1b3a5c]">
                     <button type="button" onClick={()=> {setShow2FASetup(false); setOtp('')}}
-                        disabled={isVerifyingTwoFA}
+                        disabled={isVerifyingTwoFA || isResendingTwoFAOtp}
                         className="rounded-xl border border-[#1b3a5c] bg-[#0a1829] px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-[#132d52] hover:text-white disabled:opacity-50">
                         Cancel
                     </button>
                     <button type="button" onClick={handleVerify2FA}
-                        disabled={isVerifyingTwoFA}
+                        disabled={isVerifyingTwoFA || isResendingTwoFAOtp || otp.length !== 6}
                         className="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition disabled:opacity-50">
                         {isVerifyingTwoFA
                             ? 'Verifying...'

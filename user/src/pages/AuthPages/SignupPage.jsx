@@ -4,12 +4,12 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'react-toastify'
 import api from '../../api/axiosInstance'
 import OTP from '../../components/AuthComponents/OTP'
-import Loading from '../../components/LoadingPage'
 import { AppContext } from '../../context/AppContext'
 
 const SignupPage = () => {
     const { navigate, setToken } = useContext(AppContext);
     const [loading, setLoading] = useState(false);
+    const [resendingOtp, setResendingOtp] = useState(false);
     const [showPass, setShowPass] = useState(false);
 
     const { register, handleSubmit, formState: { errors }, watch } = useForm({
@@ -103,8 +103,6 @@ const SignupPage = () => {
         return { score, label: 'Strong', tone: 'text-emerald-500', bar: 'bg-emerald-500' };
     }, [watchedPassword, isDarkTheme]);
 
-    if (loading) return <Loading />
-
     const onSubmit = async (data) => {
         try {
             setLoading(true);
@@ -127,7 +125,6 @@ const SignupPage = () => {
                 setFormData(payload);
                 setOtp('');
                 setOpenOtp(true);
-                setToken(response.token || '');
                 toast.success(response.message || 'OTP sent to email successfully');
                 return;
             }
@@ -137,6 +134,33 @@ const SignupPage = () => {
             toast.error(error?.response?.data?.message || 'Unable to send OTP right now');
         } finally {
             setLoading(false);
+        }
+    }
+
+    const resendOTP = async () => {
+        if (!formData) {
+            toast.error('Signup session expired. Please submit the form again.');
+            return;
+        }
+
+        try {
+            setResendingOtp(true);
+            const { data: response } = await api.post('/auth/send-registration-otp', {
+                email: formData.email,
+                username: formData.username,
+            });
+
+            if (response?.success) {
+                setOtp('');
+                toast.success(response.message || 'OTP resent to your email');
+                return;
+            }
+
+            toast.error(response?.message || 'Unable to resend OTP');
+        } catch (error) {
+            toast.error(error?.response?.data?.message || 'Unable to resend OTP right now');
+        } finally {
+            setResendingOtp(false);
         }
     }
 
@@ -437,7 +461,9 @@ const SignupPage = () => {
             {openOtp && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-                    onClick={() => setOpenOtp(false)}
+                    onClick={() => {
+                        if (!loading && !resendingOtp) setOpenOtp(false);
+                    }}
                 >
                     <div
                         className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all dark:border-slate-800 dark:bg-slate-900"
@@ -450,25 +476,36 @@ const SignupPage = () => {
                                 </div>
                                 <div>
                                     <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Verify your Email</h2>
-                                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Enter the 6-digit OTP sent to your email.</p>
+                                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                        Enter the 6-digit OTP sent to {formData?.email || 'your email'}.
+                                    </p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setOpenOtp(false)}
+                                disabled={loading || resendingOtp}
                                 type="button"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                             >
                                 <X size={16} />
                             </button>
                         </div>
 
                         <form onSubmit={verifyOTP} className="mt-6 space-y-5">
-                            <div className="flex justify-center">
+                            <div className="flex flex-col items-center gap-3">
                                 <OTP value={otp} onChange={handleOTPChange} />
+                                <button
+                                    type="button"
+                                    onClick={resendOTP}
+                                    disabled={loading || resendingOtp}
+                                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:opacity-50 dark:text-indigo-400 dark:hover:text-indigo-300"
+                                >
+                                    {resendingOtp ? 'Resending OTP...' : 'Resend OTP'}
+                                </button>
                             </div>
                             <button
                                 type="submit"
-                                disabled={loading || otp.length !== 6}
+                                disabled={loading || resendingOtp || otp.length !== 6}
                                 className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition-all duration-150 hover:from-indigo-600 hover:to-violet-700 active:scale-[0.99] disabled:opacity-50"
                             >
                                 {loading ? 'Verifying...' : 'Verify & Create Account'}

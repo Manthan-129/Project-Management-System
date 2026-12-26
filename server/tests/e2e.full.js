@@ -635,7 +635,8 @@ async function main() {
 
             const teamInvRecv = await api("GET", "/api/teams/invitations/received", { token: state.tokenB });
             assert.equal(teamInvRecv.status, 200);
-            assert.ok(teamInvRecv.data.invitations.some((i) => i._id === state.teamInviteId));
+            const receivedTeamInvites = teamInvRecv.data.receivedInvitations || teamInvRecv.data.invitations || [];
+            assert.ok(receivedTeamInvites.some((i) => i._id === state.teamInviteId));
 
             // Accept team invite
             const acceptTeamInv = await api("PUT", `/api/teams/invitations/respond/${state.teamInviteId}`, {
@@ -722,12 +723,13 @@ async function main() {
                 (p) => p.type === "task-added" && p.metadata?.taskId === state.taskId
             );
 
-            // Verify BullMQ email-queue processed jobs from team invite + task assignment
+            // Verify BullMQ email-queue completed jobs from team invite + task assignment
             const emailJobs = await waitUntil(async () => {
-                return queueEventLog.email.length >= 2 ? queueEventLog.email : null;
-            }, { timeoutMs: 20000, label: "BullMQ emailWorker processing" });
+                const completed = queueEventLog.email.filter((e) => e.type === "completed");
+                return completed.length >= 2 ? completed : null;
+            }, { timeoutMs: 25000, label: "BullMQ emailWorker completion" });
 
-            return `Task ${state.taskId} created; WS + notification + BullMQ emailWorker events=${JSON.stringify(emailJobs.map((e) => e.type))}`;
+            return `Task ${state.taskId} created; WS + notification + BullMQ emailWorker completed=${emailJobs.length}`;
         });
 
         await runTest("Tasks", "Fetch team tasks, workspace board, member progress, update status & details, delete/restore", async () => {

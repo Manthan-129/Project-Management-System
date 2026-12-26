@@ -17,7 +17,7 @@ const { updateEmailTemplate } = require('../../utils/emailTemplates.js');
 const { runInTransaction } = require('../../utils/transactionHelper.js');
 const { emitToUser, emitToAll } = require('../../configs/socket.js');
 
-const UPDATE_EMAIL_PURPOSE = process.env.UPDATE_EMAIL_PURPOSE || 'update-email';
+const UPDATE_EMAIL_PURPOSE = process.env.UPDATE_EMAIL_PURPOSE?.trim() || 'update-email';
 
 const updateUserEmailOTPRequest = async (req, res) => {
     try {
@@ -38,6 +38,10 @@ const updateUserEmailOTPRequest = async (req, res) => {
 
         if (!user) {
             return res.status(404).json({ success: false, message: "User not found" });
+        }
+
+        if (newEmail === user.email) {
+            return res.status(400).json({ success: false, message: "New email must be different from your current email" });
         }
 
         const existingUser = await User.findOne({ email: newEmail });
@@ -111,7 +115,8 @@ const verifyUpdateUserEmailOTP = async (req, res) => {
             return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
         }
 
-        const isOTPValid = await bcrypt.compare(otp, otpRecord.otp);
+        const normalizedOtp = String(otp ?? "").trim();
+        const isOTPValid = normalizedOtp ? await bcrypt.compare(normalizedOtp, otpRecord.otp) : false;
 
         if (!isOTPValid) {
             return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });

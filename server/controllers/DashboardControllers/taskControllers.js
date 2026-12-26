@@ -724,7 +724,10 @@ const restoreTask= async (req, res) => {
             await task.save(opts);
         });
 
-        await task.populate('assignedTo', 'firstName lastName username profilePicture').populate('assignedBy', 'firstName lastName username profilePicture');
+        await task.populate([
+            { path: 'assignedTo', select: 'firstName lastName username profilePicture' },
+            { path: 'assignedBy', select: 'firstName lastName username profilePicture' },
+        ]);
 
         const teamIdStr = (team._id || team).toString();
         emitToTeam(teamIdStr, SOCKET_EVENTS.TASK_RESTORED, {

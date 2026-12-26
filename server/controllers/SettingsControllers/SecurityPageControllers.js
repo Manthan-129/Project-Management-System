@@ -1,14 +1,13 @@
 require('dotenv').config();
 
 const User = require("../../models/User");
-const OTP = require("../../models/OTP");
 const bcrypt = require("bcrypt");
-const { issueOtp } = require("../../services/otpService");
+const { issueOtp, verifyOtp } = require("../../services/otpService");
 const { getSenderAddress } = require("../../configs/nodemailer");
 const { twoFactorTemplateEnable, twoFactorTemplateDisable } = require("../../utils/emailTemplates");
 
-const TWO_FACTOR_ENABLE_PURPOSE = process.env.TWO_FACTOR_ENABLE_PURPOSE || 'two-factor-enable';
-const TWO_FACTOR_DISABLE_PURPOSE = process.env.TWO_FACTOR_DISABLE_PURPOSE || 'two-factor-disable';
+const TWO_FACTOR_ENABLE_PURPOSE = process.env.TWO_FACTOR_ENABLE_PURPOSE?.trim() || 'two-factor-enable';
+const TWO_FACTOR_DISABLE_PURPOSE = process.env.TWO_FACTOR_DISABLE_PURPOSE?.trim() || 'two-factor-disable';
 const TWO_FACTOR_OTP_EXPIRY_MINUTES = Number(process.env.TWO_FACTOR_OTP_EXPIRY_MINUTES || 5);
 
 const changePasswordOfUser = async (req, res) => {
@@ -123,27 +122,24 @@ const verifyAndEnableTwoFactorAuthentication = async (req, res) => {
             return res.status(400).json({ success: false, message: "Two-factor authentication is already enabled" });
         }
 
-        const otpRecord = await OTP.findOne({ email: user.email, purpose: TWO_FACTOR_ENABLE_PURPOSE }).sort({ createdAt: -1 });
+        const otpVerification = await verifyOtp({
+            email: user.email,
+            purpose: TWO_FACTOR_ENABLE_PURPOSE,
+            otp,
+        });
 
-        if (!otpRecord) {
+        if (!otpVerification.valid) {
+            if (otpVerification.reason === "expired") {
+                return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
+            }
+            if (otpVerification.reason === "invalid") {
+                return res.status(400).json({ success: false, message: "Invalid OTP" });
+            }
             return res.status(400).json({ success: false, message: "No OTP request found for enabling 2FA" });
-        }
-
-        if (otpRecord.expiresAt < new Date()) {
-            await OTP.deleteOne({ _id: otpRecord._id });
-            return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
-        }
-
-        const isMatch = await bcrypt.compare(otp, otpRecord.otp);
-
-        if (!isMatch) {
-            return res.status(400).json({ success: false, message: "Invalid OTP" });
         }
 
         user.twoFactorEnabled = true;
         await user.save();
-
-        await OTP.deleteOne({ _id: otpRecord._id });
 
         return res.status(200).json({ success: true, message: "Two-factor authentication enabled successfully" });
 
@@ -211,27 +207,24 @@ const verifyAndDisableTwoFactorAuthentication = async (req, res) => {
             return res.status(400).json({ success: false, message: "Two-factor authentication is not enabled" });
         }
 
-        const otpRecord = await OTP.findOne({ email: user.email, purpose: TWO_FACTOR_DISABLE_PURPOSE }).sort({ createdAt: -1 });
+        const otpVerification = await verifyOtp({
+            email: user.email,
+            purpose: TWO_FACTOR_DISABLE_PURPOSE,
+            otp,
+        });
 
-        if (!otpRecord) {
+        if (!otpVerification.valid) {
+            if (otpVerification.reason === "expired") {
+                return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
+            }
+            if (otpVerification.reason === "invalid") {
+                return res.status(400).json({ success: false, message: "Invalid OTP" });
+            }
             return res.status(400).json({ success: false, message: "No OTP request found for disabling 2FA" });
-        }
-
-        if (otpRecord.expiresAt < new Date()) {
-            await OTP.deleteOne({ _id: otpRecord._id });
-            return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
-        }
-
-        const isMatch = await bcrypt.compare(otp, otpRecord.otp);
-
-        if (!isMatch) {
-            return res.status(400).json({ success: false, message: "Invalid OTP" });
         }
 
         user.twoFactorEnabled = false;
         await user.save();
-
-        await OTP.deleteOne({ _id: otpRecord._id });
 
         return res.status(200).json({ success: true, message: "Two-factor authentication disabled successfully" });
 

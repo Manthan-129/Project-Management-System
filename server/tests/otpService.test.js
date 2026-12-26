@@ -170,3 +170,28 @@ test('sendOtpEmailDirect sends directly via transporter and maps errors', async 
         (err) => err.status === 502 && /Unable to send OTP email/.test(err.message)
     );
 });
+
+test('verifyOtp trims whitespace and rejects empty/numeric OTP safely', async () => {
+    const otpModel = createOtpModel();
+    otpModel.state.record = { _id: '1', otp: 'hash:123456', expiresAt: new Date('2099-01-01T00:00:00Z') };
+
+    const blankRes = await verifyOtp({
+        email: 'user@example.com',
+        purpose: 'registration',
+        otp: '   ',
+        otpModel,
+        compare: async () => {
+            throw new Error('should not compare blank otp');
+        },
+    });
+    assert.deepEqual(blankRes, { valid: false, reason: 'invalid' });
+
+    const trimmedRes = await verifyOtp({
+        email: ' USER@Example.com ',
+        purpose: ' registration ',
+        otp: ' 123456 ',
+        otpModel,
+        compare: async (raw, hash) => hash === `hash:${raw}`,
+    });
+    assert.deepEqual(trimmedRes, { valid: true });
+});
