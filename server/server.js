@@ -16,6 +16,7 @@ const { initEmailQueue, closeEmailQueue } = require("./queues/emailQueue");
 const { initEmailWorker, closeEmailWorker } = require("./workers/emailWorker");
 const { initNotificationQueue, closeNotificationQueue } = require("./queues/notificationQueue");
 const { initNotificationWorker, closeNotificationWorker } = require("./workers/notificationWorker");
+const { closeOtpRateLimiter } = require("./middlewares/otpRateLimiters");
 
 const { authRouter } = require("./routes/AuthRoutes");
 const settingsRouter = require("./routes/SettingsRoutes");
@@ -71,6 +72,7 @@ async function shutdown(exitCode = 0) {
             closeEmailQueue(),
             closeNotificationWorker(),
             closeNotificationQueue(),
+            closeOtpRateLimiter(),
         ]);
     } catch (err) {
         // Silently continue shutdown

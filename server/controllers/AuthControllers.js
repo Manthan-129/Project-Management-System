@@ -2,7 +2,7 @@ const User = require('../models/User');
 const bcrypt= require('bcrypt');
 const jwt= require('jsonwebtoken');
 const validator= require('validator');
-const { getSenderAddress } = require('../configs/nodemailer');
+const { getSenderAddress } = require('../configs/emailConfig');
 const { issueOtp, verifyOtp } = require('../services/otpService');
 const {registrationTemplate, forgetPasswordTemplate, twoFactorTemplate}= require('../utils/emailTemplates.js');
 

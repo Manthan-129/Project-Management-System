@@ -2,7 +2,7 @@
  * Comprehensive Full-Stack E2E Test Suite
  *
  * Tests live Express API, MongoDB Atlas, Upstash Redis, BullMQ Queues/Workers,
- * Nodemailer/Brevo SMTP direct OTP delivery, Socket.IO real-time events, RBAC,
+ * Brevo REST API email delivery, Socket.IO real-time events, RBAC,
  * validation, rate limiting, and full cleanup.
  *
  * Run: node server/tests/e2e.full.js
@@ -44,9 +44,8 @@ const TEST_PORT = Number(process.env.E2E_PORT || 5055);
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
 const RUN_ID = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
-// Use the configured verified/sender-domain style mailbox or devtrail29+tag@gmail.com
-// so SMTP relays cleanly without spamming external users.
-const BASE_SENDER = process.env.SENDER_EMAIL || "devtrail29@gmail.com";
+// Use the configured verified sender mailbox or a local fallback for test addresses.
+const BASE_SENDER = process.env.BREVO_SENDER_EMAIL || "devtrail29@gmail.com";
 const [SENDER_LOCAL, SENDER_DOMAIN] = BASE_SENDER.includes("@")
     ? BASE_SENDER.split("@")
     : ["devtrail29", "gmail.com"];
@@ -204,6 +203,8 @@ async function startTestServer() {
                 PORT: String(TEST_PORT),
                 AUTH_RATE_LIMIT_MAX: "500",
                 API_RATE_LIMIT_MAX: "2000",
+                OTP_REQUEST_RATE_LIMIT_MAX: "500",
+                OTP_VERIFY_RATE_LIMIT_MAX: "500",
                 BULLMQ_DRAIN_DELAY_SECONDS: "5",
                 BULLMQ_STALLED_INTERVAL_MS: "60000",
             },
