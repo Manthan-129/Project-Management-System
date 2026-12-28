@@ -1,33 +1,32 @@
 import React from 'react'
 import {Navigate, Routes, Route} from 'react-router-dom'
-import { useContext } from 'react'
+import { lazy, Suspense, useContext } from 'react'
 import { AppContext} from './context/AppContext'
 import { ToastContainer } from 'react-toastify'
+import LoadingPage from './components/LoadingPage.jsx'
 
-import LandingPage from './pages/LandingPage.jsx'
+const LandingPage = lazy(() => import('./pages/LandingPage.jsx'))
+const SignupPage = lazy(() => import('./pages/AuthPages/SignupPage.jsx'))
+const LoginPage = lazy(() => import('./pages/AuthPages/LoginPage.jsx'))
+const ForgetPasswordPage = lazy(() => import('./pages/AuthPages/ForgetPassword.jsx'))
+const SettingPage = lazy(() => import('./pages/SettingPage.jsx'))
+const ProfilePage = lazy(() => import('./components/SettingComponents/ProfilePage.jsx'))
+const AccountPage = lazy(() => import('./components/SettingComponents/AccountPage.jsx'))
+const PrivacyPage = lazy(() => import('./components/SettingComponents/PrivacyPage.jsx'))
+const AppearancePage = lazy(() => import('./components/SettingComponents/AppearancePage.jsx'))
+const NotificationPage = lazy(() => import('./components/SettingComponents/NotificationPage.jsx'))
+const SecurityPage = lazy(() => import('./components/SettingComponents/SecurityPage.jsx'))
+const IntegrationPage = lazy(() => import('./components/SettingComponents/IntegrationPage.jsx'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const DashboardOverview = lazy(() => import('./components/DashboardComponents/DashboardOverview.jsx'))
+const Friends = lazy(() => import('./components/DashboardComponents/Friends.jsx'))
+const Invitations = lazy(() => import('./components/DashboardComponents/Invitations.jsx'))
+const PullRequests = lazy(() => import('./components/DashboardComponents/PullRequests.jsx'))
+const TaskWorkspaceBoard = lazy(() => import('./components/DashboardComponents/TaskWorkspaceBoard.jsx'))
+const TeamDetails = lazy(() => import('./components/DashboardComponents/TeamDetails.jsx'))
+const Teams = lazy(() => import('./components/DashboardComponents/Teams.jsx'))
+const UserProfile = lazy(() => import('./components/DashboardComponents/UserProfile.jsx'))
 
-import SignupPage from './pages/AuthPages/SignupPage.jsx'   
-import LoginPage from './pages/AuthPages/LoginPage.jsx'
-import ForgetPasswordPage from './pages/AuthPages/ForgetPassword.jsx'
-
-import SettingPage from './pages/SettingPage.jsx'
-import ProfilePage from './components/SettingComponents/ProfilePage.jsx'
-import AccountPage from './components/SettingComponents/AccountPage.jsx'
-import PrivacyPage from './components/SettingComponents/PrivacyPage.jsx'
-import AppearancePage from './components/SettingComponents/AppearancePage.jsx'
-import NotificationPage from './components/SettingComponents/NotificationPage.jsx'
-import SecurityPage from './components/SettingComponents/SecurityPage.jsx'
-import IntegrationPage from './components/SettingComponents/IntegrationPage.jsx'
-
-import DashboardPage from './pages/DashboardPage.jsx'
-import DashboardOverview from './components/DashboardComponents/DashboardOverview.jsx'
-import Friends from './components/DashboardComponents/Friends.jsx'
-import Invitations from './components/DashboardComponents/Invitations.jsx'
-import PullRequests from './components/DashboardComponents/PullRequests.jsx'
-import TaskWorkspaceBoard from './components/DashboardComponents/TaskWorkspaceBoard.jsx'
-import TeamDetails from './components/DashboardComponents/TeamDetails.jsx'
-import Teams from './components/DashboardComponents/Teams.jsx'
-import UserProfile from './components/DashboardComponents/UserProfile.jsx'
 
 const ProtectedRoute = ({ children })=>{
   const { ensureAuthenticated } = useContext(AppContext);
@@ -43,6 +42,7 @@ const App = () => {
   return (
     <div className="aurora-app">
       <ToastContainer />
+      <Suspense fallback={<LoadingPage />}>
         <Routes>
 
           <Route path='/' element={<LandingPage />} />
@@ -74,6 +74,7 @@ const App = () => {
           </Route>
 
         </Routes>
+      </Suspense>
     </div>
   )
 }

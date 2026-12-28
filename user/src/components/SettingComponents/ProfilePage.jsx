@@ -107,7 +107,7 @@ const ProfilePage = () => {
 
         try {
             setIsSaving(true);
-            const data = await updateProfile(formData);
+            await updateProfile(formData);
 
 
 
@@ -275,7 +275,7 @@ const ProfilePage = () => {
                     <input
                         type="url"
                         {...register('githubUrl', {
-                            pattern: { value: /^https?:\/\/[\w\-]+(\.[\w\-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
+                            pattern: { value: /^https?:\/\/[\w-]+(\.[\w-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
                         })}
                         placeholder="https://github.com/username"
                         className="dd-input"
@@ -290,7 +290,7 @@ const ProfilePage = () => {
                     <input
                         type="url"
                         {...register('linkedinUrl', {
-                            pattern: { value: /^https?:\/\/[\w\-]+(\.[\w\-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
+                            pattern: { value: /^https?:\/\/[\w-]+(\.[\w-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
                         })}
                         placeholder="https://linkedin.com/in/username"
                         className="dd-input"
@@ -305,7 +305,7 @@ const ProfilePage = () => {
                     <input
                         type="url"
                         {...register('portfolioUrl', {
-                            pattern: { value: /^https?:\/\/[\w\-]+(\.[\w\-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
+                            pattern: { value: /^https?:\/\/[\w-]+(\.[\w-]+)+[/#?]?.*$/, message: 'Enter a valid URL' },
                         })}
                         placeholder="https://yoursite.com"
                         className="dd-input"

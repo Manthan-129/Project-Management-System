@@ -1,5 +1,5 @@
 import { Check, Clock, Heart, Send, UserMinus, Users, X } from 'lucide-react'
-import { useContext, useEffect, useState } from 'react'
+import { createElement, useContext, useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import api from '../../api/axiosInstance.js'
 import { SOCKET_EVENTS } from '../../api/socketEvents.js'
@@ -11,7 +11,7 @@ import AlertModal from './AlertModal.jsx'
 const EmptyState = ({ icon: Icon, text }) => (
     <div className="flex flex-col items-center justify-center py-16 text-center">
         <div className="w-16 h-16 rounded-2xl border border-[#1b3a5c] bg-[#0c1f38] flex items-center justify-center mb-4 shadow-sm">
-            <Icon size={28} className="text-slate-400" />
+            {createElement(Icon, { size: 28, className: 'text-slate-400' })}
         </div>
         <p className="text-sm text-slate-400 max-w-xs">{text}</p>
     </div>
@@ -97,7 +97,7 @@ const Friends = () => {
             setLoading(true);
             try {
                 await Promise.all([fetchFriends(), fetchRequests()]);
-            } catch (_error) {
+            } catch {
                 // Errors are handled inside fetch helpers.
             } finally {
                 setLoading(false);

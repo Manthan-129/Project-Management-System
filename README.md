@@ -26,7 +26,7 @@ This Project Management System is a modern, scalable application designed to hel
 The application follows a **client-server architecture** with:
 - **Frontend**: React-based single-page application (SPA) with responsive UI
 - **Backend**: Express.js REST API with MongoDB database
-- **Additional Services**: Cloudinary for image uploads, Nodemailer for emails, JWT for authentication
+- **Additional Services**: Cloudinary for image uploads, Brevo REST API for email, JWT for authentication
 
 ---
 
@@ -49,13 +49,14 @@ The application follows a **client-server architecture** with:
 - **MongoDB (Mongoose 9.3.0)** - NoSQL database for data storage
 - **Bcrypt 6.0.0** - Password hashing and encryption
 - **JWT (jsonwebtoken 9.0.3)** - Secure token-based authentication
-- **Nodemailer 8.0.2** - Email sending capability
+- **BullMQ + Redis** - Background jobs and shared rate limiting
+- **Brevo REST API** - Email delivery over HTTPS
 - **Cloudinary 2.9.0** - Cloud-based image management
 - **Multer 2.1.1** - File upload middleware
-- **CORS 2.8.6** - Cross-origin request handling
-- **Morgan 1.10.1** - HTTP request logging
+- **CORS 2.8.6** - Exact-origin cross-origin request handling
+- **ioredis** - Shared Redis-backed API and OTP rate limiting
+- **Structured JSON logs** - Request IDs, method/path/status, and response time
 - **Validator 13.15.26** - Input validation library
-- **Express Rate Limit 8.3.1** - API rate limiting for security
 - **Dotenv 17.3.1** - Environment variable management
 
 ---
@@ -216,11 +217,11 @@ Project-Management-System/
 ## 📦 Installation & Setup
 
 ### Prerequisites
-- **Node.js** (v14 or higher)
-- **npm** (v6 or higher)
+- **Node.js** (v22 recommended)
+- **npm** (bundled with Node.js)
 - **MongoDB** (local or cloud instance)
 - **Cloudinary Account** (for image uploads)
-- **Email Account** (for Nodemailer setup)
+- **Brevo account** (verified sender and API key for email delivery)
 - **Git**
 
 ### Clone the Repository
@@ -262,7 +263,7 @@ cd Project-Management-System
    OTP_REQUEST_RATE_LIMIT_MAX=5
    OTP_VERIFY_RATE_LIMIT_MAX=10
 
-   # Redis (required for distributed OTP rate limits; also used by queues)
+   # Redis (required for shared API/OTP rate limits and queues)
    # REDIS_URL=rediss://default:password@host:6379
    REDIS_KEY_PREFIX=devdash
    
@@ -274,7 +275,7 @@ cd Project-Management-System
    # Port
    PORT=5000
 
-   # Optional API rate-limit overrides (per client IP, per 15 minutes by default)
+   # API rate-limit overrides (per client IP, per 15 minutes by default)
    RATE_LIMIT_WINDOW_MS=900000
    API_RATE_LIMIT_MAX=300
    AUTH_RATE_LIMIT_MAX=20
@@ -340,9 +341,24 @@ The application uses MongoDB for data persistence. Configure your MongoDB connec
 - If email config is missing, OTP endpoints return a clear setup error instead of silently succeeding.
 
 ### Redis / Queue Behavior
-- Redis is required for OTP request/verification rate limits. OTP routes fail closed with `503` when Redis is not configured or unavailable.
+- Redis is required for shared API and OTP request/verification rate limits. API routes fail closed with `503` when Redis is unavailable.
 - Configure either `REDIS_URL` **or** `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD`.
 - On Render-style deployments, configure Redis and Brevo values as runtime environment variables; do not commit `.env` files.
+
+### CORS and health probes
+- Set `CLIENT_URL` to the exact production web origin. Add any other allowed browser origins as comma-separated exact values in `CORS_ALLOWED_ORIGINS`; production wildcards are not accepted.
+- `TRUST_PROXY_HOPS` defaults to `0` to prevent spoofed forwarded IP headers. Set it to the actual trusted proxy count (commonly `1` on Render) so request IP rate limits use the client address.
+- `GET /health` is a liveness probe. `GET /ready` returns `200` only when MongoDB and Redis are available, otherwise `503`.
+- The API returns a validated `X-Request-Id` on responses and emits structured request logs without query strings or request bodies.
+
+### Docker Compose
+- Copy the environment template values into your shell or a root `.env` file, set `JWT_SECRET_KEY` to a unique random secret, and start the complete stack with:
+  ```bash
+  docker compose up --build
+  ```
+- The web app is available at `http://localhost:8080` and the API at `http://localhost:5000`. MongoDB and Redis data persist in named volumes and are not published to host ports.
+- For a deployed frontend, set `VITE_BACKEND_URL` to its public API origin before building the web image. Configure `CLIENT_URL`, optional `CORS_ALLOWED_ORIGINS`, Brevo, and Cloudinary values through the deployment platform's secret manager.
+- The `CI and container images` workflow tests and builds both images for amd64/arm64. Publishing on pushes to `main` requires GitHub Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; the images are published as `devdash-api:latest` and `devdash-web:latest`.
 
 ### Cloudinary Setup
 - Create a Cloudinary account at https://cloudinary.com

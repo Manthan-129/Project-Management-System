@@ -1,10 +1,17 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api from '../api/axiosInstance.js';
-import { connectSocket, disconnectSocket } from '../api/socket.js';
+import {
+    connectSocket,
+    disconnectSocket,
+    getSocket,
+    subscribeToSocket,
+} from '../api/socket.js';
 import { SOCKET_EVENTS } from '../api/socketEvents.js';
 
+// The context is intentionally exported alongside the provider for existing consumers.
+// eslint-disable-next-line react-refresh/only-export-components
 export const AppContext = createContext();
 
 export const AppContextProvider = (props) => {
@@ -13,7 +20,7 @@ export const AppContextProvider = (props) => {
     const [notifications, setNotifications] = useState([]);
     const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
     const [token, setToken] = useState(localStorage.getItem('token') || '');
-    const [socket, setSocket] = useState(null);
+    const socket = useSyncExternalStore(subscribeToSocket, getSocket, () => null);
 
     const authHeaders = useMemo(() => {
         return token ? { Authorization: `Bearer ${token}` } : {};
@@ -63,25 +70,22 @@ export const AppContextProvider = (props) => {
     useEffect(() => {
         if (token) {
             localStorage.setItem('token', token);
-            const s = connectSocket(token);
-            setSocket(s);
+            connectSocket(token);
             return;
         }
 
         localStorage.removeItem('token');
         disconnectSocket();
-        setSocket(null);
     }, [token]);
 
-    const logout = async () => {
+    const logout = useCallback(async () => {
         setUser(null);
         setToken('');
         setNotifications([]);
         setUnreadNotificationsCount(0);
         disconnectSocket();
-        setSocket(null);
         navigate('/');
-    };
+    }, [navigate]);
 
     const ensureAuthenticated = useCallback((options = {}) => {
         const { redirectTo = '/login', showToast = true } = options;
@@ -99,7 +103,6 @@ export const AppContextProvider = (props) => {
 
     const fetchCurrentUser = useCallback(async () => {
         if (!token) {
-            setUser(null);
             return;
         }
 
@@ -122,7 +125,7 @@ export const AppContextProvider = (props) => {
 
             setUser(null);
         }
-    }, [token, authHeaders]);
+    }, [token, authHeaders, logout]);
 
     const updateProfile = async (profileData) => {
         try {
@@ -153,7 +156,7 @@ export const AppContextProvider = (props) => {
         setUnreadNotificationsCount(data?.unreadCount || 0);
     };
 
-    const fetchNotifications = async () => {
+    const fetchNotifications = useCallback(async () => {
         if (!token) return;
 
         try {
@@ -169,12 +172,52 @@ export const AppContextProvider = (props) => {
                 await logout();
             }
         }
-    };
+    }, [token, authHeaders, logout]);
 
     useEffect(() => {
-        fetchCurrentUser();
-        fetchNotifications();
-    }, [fetchCurrentUser]);
+        if (!token) return undefined;
+
+        let cancelled = false;
+        const loadInitialData = async () => {
+            const [userResult, notificationsResult] = await Promise.allSettled([
+                api.get('/auth/user-info', { headers: authHeaders }),
+                api.get('/notifications/my-notifications', { headers: authHeaders }),
+            ]);
+            if (cancelled) return;
+
+            if (
+                userResult.status === 'rejected' &&
+                userResult.reason?.response?.status === 401
+            ) {
+                await logout();
+                return;
+            }
+
+            const userData = userResult.status === 'fulfilled' ? userResult.value.data : null;
+            setUser(userData?.success && userData.user ? userData.user : null);
+
+            if (
+                notificationsResult.status === 'rejected' &&
+                notificationsResult.reason?.response?.status === 401
+            ) {
+                await logout();
+                return;
+            }
+
+            const notificationData =
+                notificationsResult.status === 'fulfilled'
+                    ? notificationsResult.value.data
+                    : null;
+            if (notificationData?.success) {
+                syncNotificationsResponse(notificationData);
+            }
+        };
+
+        loadInitialData();
+        return () => {
+            cancelled = true;
+        };
+    }, [token, authHeaders, logout]);
 
     // Setup global socket event listeners for notifications, friend requests, and invites
     useEffect(() => {

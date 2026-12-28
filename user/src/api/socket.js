@@ -3,6 +3,11 @@ import { BASE_URL } from './apiPaths.js';
 import { SOCKET_EVENTS } from './socketEvents.js';
 
 let socket = null;
+const socketSubscribers = new Set();
+
+const notifySocketSubscribers = () => {
+    socketSubscribers.forEach((subscriber) => subscriber());
+};
 
 const normalizeBaseUrl = (value) => {
     if (!value || typeof value !== 'string') {
@@ -12,6 +17,11 @@ const normalizeBaseUrl = (value) => {
 };
 
 export const getSocket = () => socket;
+
+export const subscribeToSocket = (subscriber) => {
+    socketSubscribers.add(subscriber);
+    return () => socketSubscribers.delete(subscriber);
+};
 
 export const connectSocket = (token) => {
     if (!token) return null;
@@ -38,6 +48,7 @@ export const connectSocket = (token) => {
         console.warn('WebSocket connection notice:', error.message);
     });
 
+    notifySocketSubscribers();
     return socket;
 };
 
@@ -55,5 +66,6 @@ export const disconnectSocket = () => {
     if (socket) {
         socket.disconnect();
         socket = null;
+        notifySocketSubscribers();
     }
 };

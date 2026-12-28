@@ -65,7 +65,7 @@ test('OTP limiter uses atomic Redis counters and rejects requests over the limit
     assert.equal(continued, 2);
     assert.match(luaScript, /INCR/);
     assert.match(luaScript, /PEXPIRE/);
-    assert.match(redisKey, /^test-prefix:otp-rate-limit:verify:[a-f0-9]{64}$/);
+    assert.match(redisKey, /^test-prefix:rate-limit:otp:verify:[a-f0-9]{64}$/);
     assert.doesNotMatch(redisKey, /203\.0\.113\.4/);
 });
 

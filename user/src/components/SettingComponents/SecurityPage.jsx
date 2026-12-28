@@ -1,16 +1,14 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { AppContext } from '../../context/AppContext'
 import { Check, Circle, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react'
 import { toast } from 'react-toastify'
-import LoadingPage from '../LoadingPage'
 import OTP from '../AuthComponents/OTP'
 import api from '../../api/axiosInstance.js'
 
 const SecurityPage = () => {
     const { user, setUser, authHeaders, logout } = useContext(AppContext)
 
-    const [isFetchingStatus, setIsFetchingStatus] = useState(false)
     const [isChangingPassword, setIsChangingPassword] = useState(false)
     const [isRequestingTwoFAOtp, setIsRequestingTwoFAOtp] = useState(false)
     const [isResendingTwoFAOtp, setIsResendingTwoFAOtp] = useState(false)
@@ -157,9 +155,7 @@ const SecurityPage = () => {
         { label: 'Special character', pass: /[^A-Za-z0-9]/.test(newPassword) },
     ]
 
-    const passedChecksCount = useMemo(() => {
-        return strengthChecks.filter((check) => check.pass).length
-    }, [strengthChecks])
+    const passedChecksCount = strengthChecks.filter((check) => check.pass).length
 
     const resetPasswordForm = () => {
         resetField('currentPassword')
@@ -169,8 +165,6 @@ const SecurityPage = () => {
         setShowNewPassword(false)
         setShowConfirmNewPassword(false)
     }
-
-    if (isFetchingStatus) return <LoadingPage />
 
   return (
         <div className="relative max-w-3xl mx-auto space-y-6">
