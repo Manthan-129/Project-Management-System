@@ -1,7 +1,6 @@
 const bcrypt = require("bcrypt");
 const OTP = require("../models/OTP");
-const { getTransporter } = require("../configs/nodemailer");
-const { EmailConfigError } = require("../configs/emailConfig");
+const sendBrevoEmail = require("../services/emailService");
 
 const OTP_EXPIRY_MINUTES = Number.parseInt(process.env.OTP_EXPIRY_MINUTES, 10) > 0
     ? Number.parseInt(process.env.OTP_EXPIRY_MINUTES, 10)
@@ -13,24 +12,22 @@ const generateNumericOtp = () => Math.floor(100000 + Math.random() * 900000).toS
  * Sends an OTP email directly through Nodemailer so OTP delivery
  * never passes through emailQueue or BullMQ.
  */
-const sendOtpEmailDirect = async (mailOptions, getMailer = getTransporter) => {
+const sendOtpEmailDirect = async (mailOptions, sendEmail = sendBrevoEmail) => {
     try {
-        await getMailer().sendMail(mailOptions);
-    } catch (error) {
-        if (error instanceof EmailConfigError) {
-            const configError = new Error(error.message);
-            configError.status = 503;
-            throw configError;
-        }
+        await sendEmail(mailOptions);
 
+    } catch (error) {
         console.error(
             "Direct OTP email delivery failed:",
-            error?.code || "",
-            error?.response || error?.message || error
+            error.message
         );
 
-        const deliveryError = new Error("Unable to send OTP email right now. Please try again later.");
+        const deliveryError = new Error(
+            "Unable to send OTP email right now. Please try again later."
+        );
+
         deliveryError.status = 502;
+
         throw deliveryError;
     }
 };

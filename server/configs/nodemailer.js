@@ -40,8 +40,13 @@ const getTransporter = () => {
 };
 
 const getSenderAddress = (displayName = "DevDash Support") => {
-    const { senderEmail } = assertEmailConfig();
-    return `"${displayName}" <${senderEmail}>`;
+    const email = process.env.BREVO_SENDER_EMAIL;
+
+    if (!email) {
+        throw new Error("BREVO_SENDER_EMAIL is missing");
+    }
+
+    return `"${displayName}" <${email}>`;
 };
 
 module.exports = {

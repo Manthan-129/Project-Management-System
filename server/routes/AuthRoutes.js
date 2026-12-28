@@ -26,4 +26,4 @@ authRouter.post('/forget-password/send-otp', forgetPasswordOTPRequest);
 authRouter.post('/verify-change-pass-otp', verifyForgetPasswordOTPAndUpdate);
 authRouter.post('/forget-password/verify-otp', verifyForgetPasswordOTPAndUpdate);
 
-module.exports= {authRouter};
+module.exports= {authRouter}; 
