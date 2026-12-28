@@ -21,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createElement, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api from '../../api/axiosInstance.js';
@@ -1721,7 +1721,7 @@ const StatCard = ({ title, value, icon: Icon, tone = 'indigo' }) => {
           <p className="mt-0.5 text-xl font-black text-white">{value}</p>
         </div>
         <div className={`rounded-lg p-1.5 ${t.iconBg}`}>
-          <Icon size={15} />
+          {createElement(Icon, { size: 15 })}
         </div>
       </div>
     </div>
@@ -1731,7 +1731,7 @@ const StatCard = ({ title, value, icon: Icon, tone = 'indigo' }) => {
 const ProgressCard = ({ title, value, subtitle, icon: Icon }) => (
   <div className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4">
     <div className="flex items-center gap-3">
-      <div className="rounded-xl bg-slate-800 border border-slate-700/70 p-2 text-indigo-400"><Icon size={16} /></div>
+      <div className="rounded-xl bg-slate-800 border border-slate-700/70 p-2 text-indigo-400">{createElement(Icon, { size: 16 })}</div>
       <div>
         <p className="text-sm font-semibold text-slate-400">{title}</p>
         <p className="text-xl font-extrabold text-slate-100">{value}</p>

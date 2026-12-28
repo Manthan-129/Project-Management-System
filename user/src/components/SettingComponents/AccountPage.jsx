@@ -169,7 +169,7 @@ const AccountPage = () => {
     const handleDeactivateAccount = async (data) => {
         setIsDeactivating(true);
         try {
-            const response = await api.post(
+            await api.post(
                 '/settings/deactivate-account',
                 { password: data.deactivatePassword },
                 { headers: authHeaders }
@@ -192,7 +192,7 @@ const AccountPage = () => {
     const handleDeleteAccount = async (data) => {
         setIsDeletingAccount(true);
         try {
-            const response = await api.delete('/settings/delete-account', {
+            await api.delete('/settings/delete-account', {
                 data: { password: data.deletePassword },
                 headers: authHeaders,
             });

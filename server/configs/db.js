@@ -13,15 +13,25 @@ const connectDB= async ()=>{
             connectTimeoutMS: 10000,
         });
         mongoose.connection.on('error', (err) => {
-            console.error('MongoDB connection error:', err);
+            console.error(JSON.stringify({
+                level: 'error',
+                event: 'mongodb_connection_error',
+                errorName: err?.name || 'Error',
+                errorCode: err?.code,
+            }));
         });
         mongoose.connection.on('disconnected', () => {
-            console.warn('MongoDB disconnected. Attempting reconnect...');
+            console.warn(JSON.stringify({ level: 'warn', event: 'mongodb_disconnected' }));
         });
-        console.log("MongoDB connected successfully!!");
+        console.log(JSON.stringify({ level: 'info', event: 'mongodb_connected' }));
     }catch(error){
-        console.log("Error connecting to MongoDB: ", error);
-        process.exit(1);
+        console.error(JSON.stringify({
+            level: 'fatal',
+            event: 'mongodb_connection_failed',
+            errorName: error?.name || 'Error',
+            errorCode: error?.code,
+        }));
+        throw error;
     }
 }
 

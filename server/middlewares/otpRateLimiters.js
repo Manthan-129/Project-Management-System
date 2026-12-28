@@ -33,29 +33,28 @@ end
 return { count, redis.call("PTTL", KEYS[1]) }
 `;
 
-const createOtpLimiter = (
-    environmentName,
-    fallback,
+const createRedisRateLimiter = (
+    limit,
     bucket,
     {
         client = redisClient,
         periodMs = windowMs,
         keyPrefix = getQueuePrefix(),
-        message = "Too many OTP requests. Please try again later.",
+        message = "Too many requests. Please try again later.",
+        unavailableMessage = "Request protection is unavailable. Please try again later.",
     } = {}
 ) => {
-    const limit = positiveInteger(environmentName, fallback);
-
     return async (req, res, next) => {
+        if (req.method === "OPTIONS") return next();
         if (!client) {
             return res.status(503).json({
                 success: false,
-                message: "OTP protection is unavailable. Configure Redis and try again.",
+                message: unavailableMessage,
             });
         }
 
         const ipHash = createHash("sha256").update(req.ip || "unknown").digest("hex");
-        const key = `${keyPrefix}:otp-rate-limit:${bucket}:${ipHash}`;
+        const key = `${keyPrefix}:rate-limit:${bucket}:${ipHash}`;
 
         try {
             const [count, ttl] = await client.eval(
@@ -83,13 +82,32 @@ const createOtpLimiter = (
 
             return next();
         } catch {
-            console.error("OTP rate-limit check failed because Redis is unavailable.");
+            console.error("Redis-backed rate-limit check failed.");
             return res.status(503).json({
                 success: false,
-                message: "OTP protection is unavailable. Please try again later.",
+                message: unavailableMessage,
             });
         }
     };
+};
+
+const createOtpLimiter = (environmentName, fallback, bucket, options = {}) =>
+    createRedisRateLimiter(positiveInteger(environmentName, fallback), `otp:${bucket}`, {
+        ...options,
+        message: options.message || "Too many OTP requests. Please try again later.",
+        unavailableMessage: "OTP protection is unavailable. Please try again later.",
+    });
+
+const checkRateLimiterHealth = async () => {
+    if (!redisClient) return { configured: false, status: "unavailable" };
+    try {
+        return {
+            configured: true,
+            status: (await redisClient.ping()) === "PONG" ? "connected" : "unavailable",
+        };
+    } catch {
+        return { configured: true, status: "unavailable" };
+    }
 };
 
 const closeOtpRateLimiter = async () => {
@@ -103,7 +121,9 @@ const closeOtpRateLimiter = async () => {
 };
 
 module.exports = {
+    createRedisRateLimiter,
     createOtpLimiter,
+    checkRateLimiterHealth,
     otpRequestLimiter: createOtpLimiter("OTP_REQUEST_RATE_LIMIT_MAX", 5, "request"),
     otpVerificationLimiter: createOtpLimiter("OTP_VERIFY_RATE_LIMIT_MAX", 10, "verify"),
     loginRateLimiter: createOtpLimiter("AUTH_RATE_LIMIT_MAX", 20, "login", {

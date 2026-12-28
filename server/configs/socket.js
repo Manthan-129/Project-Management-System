@@ -78,14 +78,7 @@ const initSocket = (httpServer, allowedOrigins = []) => {
         cors: {
             origin: function (origin, callback) {
                 if (!origin) return callback(null, true);
-                if (
-                    allowedOrigins.includes(origin) ||
-                    origin.endsWith(".vercel.app") ||
-                    origin.endsWith(".onrender.com") ||
-                    process.env.NODE_ENV !== "production"
-                ) {
-                    return callback(null, true);
-                }
+                if (allowedOrigins.includes(origin)) return callback(null, true);
                 return callback(new Error("CORS policy violation: Unauthorized origin"), false);
             },
             methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -159,9 +152,17 @@ const emitToAll = (event, data = {}) => {
     io.emit(event, data);
 };
 
+const closeSocket = async () => {
+    if (!io) return;
+    const socketServer = io;
+    io = null;
+    await new Promise((resolve) => socketServer.close(() => resolve()));
+};
+
 module.exports = {
     SOCKET_EVENTS,
     initSocket,
+    closeSocket,
     emitToUser,
     emitToUsers,
     emitToTeam,

@@ -5,18 +5,26 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const compression = require("compression");
-const morgan = require("morgan");
-const rateLimit = require("express-rate-limit");
+const mongoose = require("mongoose");
 
 const { connectDB } = require("./configs/db");
 const { connectCloudinary } = require("./configs/cloudinary");
-const { checkRedisHealth } = require("./configs/redis");
-const { initSocket } = require("./configs/socket");
+const { isRedisConfigured } = require("./configs/redis");
+const { initSocket, closeSocket } = require("./configs/socket");
 const { initEmailQueue, closeEmailQueue } = require("./queues/emailQueue");
 const { initEmailWorker, closeEmailWorker } = require("./workers/emailWorker");
 const { initNotificationQueue, closeNotificationQueue } = require("./queues/notificationQueue");
 const { initNotificationWorker, closeNotificationWorker } = require("./workers/notificationWorker");
-const { closeOtpRateLimiter } = require("./middlewares/otpRateLimiters");
+const {
+    closeOtpRateLimiter,
+    checkRateLimiterHealth,
+    createRedisRateLimiter,
+} = require("./middlewares/otpRateLimiters");
+const {
+    getAllowedOrigins,
+    requestIdMiddleware,
+    requestLogger,
+} = require("./middlewares/httpMiddlewares");
 
 const { authRouter } = require("./routes/AuthRoutes");
 const settingsRouter = require("./routes/SettingsRoutes");
@@ -27,10 +35,15 @@ const pullRequestRouter = require("./routes/DashboardRoutes/PullRequestRoutes");
 const notificationRouter = require("./routes/DashboardRoutes/NotificationRoutes");
 
 const app = express();
-app.set("trust proxy", 1);
+const trustedProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS, 10);
+app.set(
+    "trust proxy",
+    Number.isInteger(trustedProxyHops) && trustedProxyHops >= 0 ? trustedProxyHops : 0
+);
 const PORT = process.env.PORT || 5000;
 
 let server;
+let shuttingDown = false;
 
 const getPositiveIntegerEnv = (name, fallback) => {
     const value = Number.parseInt(process.env[name], 10);
@@ -39,79 +52,60 @@ const getPositiveIntegerEnv = (name, fallback) => {
 
 const RATE_LIMIT_WINDOW_MS = getPositiveIntegerEnv("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 
-// Applies to every non-auth API endpoint. Authentication has a stricter limiter
-// below because it is especially susceptible to credential-stuffing attempts.
-const apiLimiter = rateLimit({
-    windowMs: RATE_LIMIT_WINDOW_MS,
-    max: getPositiveIntegerEnv("API_RATE_LIMIT_MAX", 300),
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req) => req.method === "OPTIONS" || req.path.startsWith("/auth"),
-    message: {
-        success: false,
-        message: "Too many requests. Please try again later.",
-    },
-});
-
-const authLimiter = rateLimit({
-    windowMs: RATE_LIMIT_WINDOW_MS,
-    max: getPositiveIntegerEnv("AUTH_RATE_LIMIT_MAX", 20),
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req) => req.method === "OPTIONS",
-    message: {
-        success: false,
-        message: "Too many requests. Please try again later.",
-    },
-});
+const apiLimiter = createRedisRateLimiter(
+    getPositiveIntegerEnv("API_RATE_LIMIT_MAX", 300),
+    "api",
+    { periodMs: RATE_LIMIT_WINDOW_MS }
+);
+const authLimiter = createRedisRateLimiter(
+    getPositiveIntegerEnv("AUTH_RATE_LIMIT_MAX", 20),
+    "auth",
+    { periodMs: RATE_LIMIT_WINDOW_MS }
+);
 
 async function shutdown(exitCode = 0) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(JSON.stringify({ level: "info", event: "shutdown_started" }));
+
     try {
-        await Promise.all([
+        await Promise.allSettled([
             closeEmailWorker(),
             closeEmailQueue(),
             closeNotificationWorker(),
             closeNotificationQueue(),
             closeOtpRateLimiter(),
+            closeSocket(),
+            mongoose.disconnect(),
         ]);
-    } catch (err) {
-        // Silently continue shutdown
-    }
-    if (server) {
-        server.close(() => {
-            console.log("Server closed.");
-            process.exit(exitCode);
-        });
-    } else {
+    } finally {
+        if (server?.listening) {
+            await new Promise((resolve) => server.close(resolve));
+        }
+        console.log(JSON.stringify({ level: "info", event: "shutdown_complete" }));
         process.exit(exitCode);
     }
 }
 
-process.on("SIGINT", () => {
-    console.log("SIGINT received.");
-    shutdown(0);
-});
-
-process.on("SIGTERM", () => {
-    console.log("SIGTERM received.");
-    shutdown(0);
-});
-
-process.on("uncaughtException", (err) => {
-    console.error("Uncaught Exception:", err);
+process.once("SIGINT", () => shutdown(0));
+process.once("SIGTERM", () => shutdown(0));
+process.once("uncaughtException", (err) => {
+    console.error(JSON.stringify({
+        level: "fatal",
+        event: "uncaught_exception",
+        errorName: err?.name || "Error",
+        errorCode: err?.code,
+    }));
     shutdown(1);
 });
-
-process.on("unhandledRejection", (reason) => {
-    console.error("Unhandled Rejection:", reason);
-    // Log error without crashing the server process on background promise failures
+process.on("unhandledRejection", () => {
+    console.error(JSON.stringify({ level: "error", event: "unhandled_rejection" }));
 });
 
 const startServer = async () => {
     try {
         await connectDB();
         connectCloudinary();
-        await checkRedisHealth();
 
         // Initialize BullMQ queues and background workers
         initEmailQueue();
@@ -119,29 +113,32 @@ const startServer = async () => {
         initNotificationQueue();
         initNotificationWorker();
 
-        app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-
-        const allowedOrigins = [
-            process.env.CLIENT_URL,
-            "http://localhost:5173",
-            "http://localhost:5174",
-            "http://localhost:3000",
-            "http://127.0.0.1:5173",
-        ].filter(Boolean);
+        const allowedOrigins = getAllowedOrigins();
+        app.use(requestIdMiddleware);
+        app.use(requestLogger);
+        app.use(helmet({
+            crossOriginResourcePolicy: { policy: "cross-origin" },
+            contentSecurityPolicy: {
+                directives: {
+                    defaultSrc: ["'self'"],
+                    baseUri: ["'self'"],
+                    frameAncestors: ["'none'"],
+                    objectSrc: ["'none'"],
+                    formAction: ["'self'"],
+                    ...(process.env.NODE_ENV === "production"
+                        ? { upgradeInsecureRequests: [] }
+                        : {}),
+                },
+            },
+        }));
 
         app.use(
             cors({
-                origin: function (origin, callback) {
-                    if (!origin) return callback(null, true);
-                    if (
-                        allowedOrigins.includes(origin) ||
-                        origin.endsWith(".vercel.app") ||
-                        origin.endsWith(".onrender.com") ||
-                        process.env.NODE_ENV !== "production"
-                    ) {
-                        return callback(null, origin);
-                    }
-                    return callback(new Error("CORS policy violation: Unauthorized origin blocked"), false);
+                origin(origin, callback) {
+                    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+                    const error = new Error("Origin is not allowed");
+                    error.status = 403;
+                    return callback(error);
                 },
                 credentials: true,
             })
@@ -152,12 +149,31 @@ const startServer = async () => {
         app.use(express.json({ limit: "1mb" }));
         app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
-        app.use(morgan("dev"));
-
         // Rate-limit the complete REST API surface. The auth router remains
-        // intentionally stricter than the rest of the application.
+        // intentionally stricter than the rest of the application. Both limits
+        // use Redis so they remain consistent across API instances.
         app.use("/api", apiLimiter);
         app.use("/api/auth", authLimiter);
+
+        app.get("/health", (_req, res) => {
+            res.status(200).json({ success: true, status: "ok" });
+        });
+
+        app.get("/ready", async (_req, res) => {
+            const databaseReady = mongoose.connection.readyState === 1;
+            const redisHealth = await checkRateLimiterHealth();
+            const redisReady = isRedisConfigured() && redisHealth.status === "connected";
+            const ready = databaseReady && redisReady && !shuttingDown;
+
+            res.status(ready ? 200 : 503).json({
+                success: ready,
+                status: ready ? "ready" : "not_ready",
+                dependencies: {
+                    database: databaseReady ? "connected" : "unavailable",
+                    redis: redisReady ? "connected" : "unavailable",
+                },
+            });
+        });
 
         app.get("/", (req, res) => {
             res.status(200).json({
@@ -186,11 +202,22 @@ const startServer = async () => {
                 return next(err);
             }
 
-            console.error(err.stack);
-
-            res.status(err.status || 500).json({
+            const status = Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
+                ? err.status
+                : 500;
+            if (status >= 500) {
+                console.error(JSON.stringify({
+                    level: "error",
+                    event: "request_failed",
+                    requestId: req.requestId,
+                    errorName: err.name || "Error",
+                    errorCode: err.code,
+                }));
+            }
+            res.status(status).json({
                 success: false,
-                message: err.message || "Internal Server Error",
+                message: status < 500 ? err.message : "Internal Server Error",
+                requestId: req.requestId,
             });
         });
 
@@ -201,10 +228,19 @@ const startServer = async () => {
         initSocket(server, allowedOrigins);
 
         server.listen(PORT, () => {
-            console.log(`Server and WebSocket running on port ${PORT}`);
+            console.log(JSON.stringify({
+                level: "info",
+                event: "server_listening",
+                port: PORT,
+            }));
         });
     } catch (err) {
-        console.error("Failed to start server:", err);
+        console.error(JSON.stringify({
+            level: "fatal",
+            event: "startup_failed",
+            errorName: err?.name || "Error",
+            errorCode: err?.code,
+        }));
         process.exit(1);
     }
 };
