@@ -13,17 +13,18 @@ const {
 }= require('../controllers/AuthControllers');
 
 const {authMiddleware}= require('../middlewares/authMiddlewares')
+const { otpRequestLimiter, otpVerificationLimiter, loginRateLimiter } = require('../middlewares/otpRateLimiters')
 
-authRouter.post('/login', loginUser);
-authRouter.post('/verify-login-2fa', verifyLoginTwoFactor);
-authRouter.post('/verify-2fa', verifyLoginTwoFactor);
-authRouter.post('/send-registration-otp', sendRegistrationOTP);
-authRouter.post('/send-otp', sendRegistrationOTP);
-authRouter.post('/verify-registration-otp', verifyRegistrationOTP);
+authRouter.post('/login', loginRateLimiter, loginUser);
+authRouter.post('/verify-login-2fa', otpVerificationLimiter, verifyLoginTwoFactor);
+authRouter.post('/verify-2fa', otpVerificationLimiter, verifyLoginTwoFactor);
+authRouter.post('/send-registration-otp', otpRequestLimiter, sendRegistrationOTP);
+authRouter.post('/send-otp', otpRequestLimiter, sendRegistrationOTP);
+authRouter.post('/verify-registration-otp', otpVerificationLimiter, verifyRegistrationOTP);
 authRouter.get('/user-info', authMiddleware, userInfo);
-authRouter.post('/forget-password-otp-request', forgetPasswordOTPRequest);
-authRouter.post('/forget-password/send-otp', forgetPasswordOTPRequest);
-authRouter.post('/verify-change-pass-otp', verifyForgetPasswordOTPAndUpdate);
-authRouter.post('/forget-password/verify-otp', verifyForgetPasswordOTPAndUpdate);
+authRouter.post('/forget-password-otp-request', otpRequestLimiter, forgetPasswordOTPRequest);
+authRouter.post('/forget-password/send-otp', otpRequestLimiter, forgetPasswordOTPRequest);
+authRouter.post('/verify-change-pass-otp', otpVerificationLimiter, verifyForgetPasswordOTPAndUpdate);
+authRouter.post('/forget-password/verify-otp', otpVerificationLimiter, verifyForgetPasswordOTPAndUpdate);
 
 module.exports= {authRouter}; 

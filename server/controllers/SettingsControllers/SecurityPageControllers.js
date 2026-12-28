@@ -3,12 +3,16 @@ require('dotenv').config();
 const User = require("../../models/User");
 const bcrypt = require("bcrypt");
 const { issueOtp, verifyOtp } = require("../../services/otpService");
-const { getSenderAddress } = require("../../configs/nodemailer");
+const { getSenderAddress } = require("../../configs/emailConfig");
 const { twoFactorTemplateEnable, twoFactorTemplateDisable } = require("../../utils/emailTemplates");
 
 const TWO_FACTOR_ENABLE_PURPOSE = process.env.TWO_FACTOR_ENABLE_PURPOSE?.trim() || 'two-factor-enable';
 const TWO_FACTOR_DISABLE_PURPOSE = process.env.TWO_FACTOR_DISABLE_PURPOSE?.trim() || 'two-factor-disable';
-const TWO_FACTOR_OTP_EXPIRY_MINUTES = Number(process.env.TWO_FACTOR_OTP_EXPIRY_MINUTES || 5);
+const TWO_FACTOR_OTP_EXPIRY_MINUTES = Number.parseInt(process.env.TWO_FACTOR_OTP_EXPIRY_MINUTES, 10) > 0
+    ? Number.parseInt(process.env.TWO_FACTOR_OTP_EXPIRY_MINUTES, 10)
+    : Number.parseInt(process.env.OTP_EXPIRY_MINUTES, 10) > 0
+        ? Number.parseInt(process.env.OTP_EXPIRY_MINUTES, 10)
+        : 5;
 
 const changePasswordOfUser = async (req, res) => {
     try {

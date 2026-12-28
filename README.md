@@ -68,7 +68,7 @@ Project-Management-System/
 │   ├── configs/                     # Configuration files
 │   │   ├── db.js                    # MongoDB connection setup
 │   │   ├── cloudinary.js            # Cloudinary configuration for image uploads
-│   │   └── nodemailer.js            # Email service configuration
+│   │   └── emailConfig.js           # Brevo REST API email configuration
 │   ├── controllers/                 # Business logic handlers
 │   │   ├── AuthControllers.js       # Authentication & user registration logic
 │   │   ├── DashboardControllers/    # Dashboard-related operations
@@ -254,16 +254,16 @@ cd Project-Management-System
    OTP_PURPOSE_LOGIN_2FA=login_2fa
    OTP_PURPOSE_FORGET_PASSWORD=forget_password
    
-   # Email Configuration (Brevo SMTP via Nodemailer)
-   SMTP_HOST=smtp-relay.brevo.com
-   SMTP_PORT=587
-   SMTP_SECURE=false
-   SMTP_USER=your_brevo_smtp_login
-   SMTP_PASS=your_brevo_smtp_key
-   SENDER_EMAIL=verified_sender@example.com
+   # Email Configuration (Brevo REST API over HTTPS)
+   BREVO_API_KEY=your_brevo_api_key
+   BREVO_SENDER_EMAIL=verified_sender@example.com
+   BREVO_SENDER_NAME=DevDash Support
+   OTP_EXPIRY_MINUTES=5
+   OTP_REQUEST_RATE_LIMIT_MAX=5
+   OTP_VERIFY_RATE_LIMIT_MAX=10
 
-   # Redis (optional, used by background queues)
-   # REDIS_URL=******host:6379
+   # Redis (required for distributed OTP rate limits; also used by queues)
+   # REDIS_URL=rediss://default:password@host:6379
    REDIS_KEY_PREFIX=devdash
    
    # Cloudinary
@@ -332,16 +332,17 @@ The application uses MongoDB for data persistence. Configure your MongoDB connec
 - Tokens expire in **7 days** for regular authentication
 - 2FA tokens expire in **10 minutes**
 
-### Email Service (Brevo SMTP + Nodemailer)
-- This project sends OTP email via SMTP, not Brevo HTTP API.
-- Required vars: `SMTP_USER`, `SMTP_PASS`, `SENDER_EMAIL` (plus `SMTP_HOST`/`SMTP_PORT` as needed).
-- `SENDER_EMAIL` must be a verified sender/inbox in Brevo.
+### Email Service (Brevo REST API)
+- All OTP and queued notification email is delivered through Brevo's HTTPS API.
+- Required vars: `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`; `BREVO_SENDER_NAME` is optional.
+- `BREVO_SENDER_EMAIL` must be a verified sender in Brevo.
+- OTP expiry defaults to five minutes. `OTP_REQUEST_RATE_LIMIT_MAX` and `OTP_VERIFY_RATE_LIMIT_MAX` configure the per-IP OTP request and verification limits per `RATE_LIMIT_WINDOW_MS` window. Login requests also use the Redis-backed `AUTH_RATE_LIMIT_MAX` limit.
 - If email config is missing, OTP endpoints return a clear setup error instead of silently succeeding.
 
 ### Redis / Queue Behavior
-- Redis is optional for OTP delivery. If Redis is unavailable, email falls back to direct SMTP send.
+- Redis is required for OTP request/verification rate limits. OTP routes fail closed with `503` when Redis is not configured or unavailable.
 - Configure either `REDIS_URL` **or** `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD`.
-- On Render/Vercel-style deployments, keep SMTP vars in runtime environment variables and avoid committing `.env` files.
+- On Render-style deployments, configure Redis and Brevo values as runtime environment variables; do not commit `.env` files.
 
 ### Cloudinary Setup
 - Create a Cloudinary account at https://cloudinary.com

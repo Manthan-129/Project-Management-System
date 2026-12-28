@@ -1,60 +1,72 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { issueOtp, verifyOtp, sendOtpEmailDirect } = require('../services/otpService');
-const { EmailConfigError } = require('../configs/emailConfig');
+const {
+    issueOtp,
+    verifyOtp,
+    sendOtpEmailDirect,
+    generateNumericOtp,
+} = require('../services/otpService');
 
 const createOtpModel = () => {
-    const state = {
-        deletedMany: [],
-        created: [],
-        deletedOne: [],
-        record: null,
-    };
+    const state = { record: null, deleted: [] };
 
     return {
         state,
-        deleteMany: async (query) => {
-            state.deletedMany.push(query);
+        findOneAndUpdate: async (filter, update) => {
+            state.record = {
+                _id: 'active-otp',
+                email: filter.email,
+                purpose: filter.purpose,
+                otp: update.$set.otp,
+                expiresAt: update.$set.expiresAt,
+            };
+            return state.record;
         },
-        create: async (doc) => {
-            state.created.push(doc);
-            return doc;
-        },
-        findOne: () => ({
-            sort: async () => state.record,
-        }),
+        findOne: () => ({ sort: async () => state.record }),
         deleteOne: async (query) => {
-            state.deletedOne.push(query);
+            state.deleted.push(query);
+            const matches = state.record
+                && state.record._id === query._id
+                && (!query.otp || state.record.otp === query.otp)
+                && (!query.expiresAt
+                    || (query.expiresAt.$gt && state.record.expiresAt > query.expiresAt.$gt)
+                    || (query.expiresAt.$lte && state.record.expiresAt <= query.expiresAt.$lte));
+            if (matches) {
+                state.record = null;
+                return { deletedCount: 1 };
+            }
+            return { deletedCount: 0 };
         },
     };
 };
 
-test('issueOtp stores hashed OTP and sends email', async () => {
+test('generateNumericOtp creates a six-digit numeric code', () => {
+    assert.match(generateNumericOtp(), /^\d{6}$/);
+});
+
+test('issueOtp stores only a hash and sends the generated code', async () => {
     const otpModel = createOtpModel();
     const sentEmails = [];
 
     await issueOtp({
-        email: 'user@example.com',
+        email: ' USER@example.com ',
         purpose: 'registration',
         otpModel,
         now: () => 1000,
         hash: async (raw) => `hash:${raw}`,
         buildMailOptions: (otp) => ({ to: 'user@example.com', subject: `OTP ${otp}` }),
-        sendEmail: async (mailOptions) => {
-            sentEmails.push(mailOptions);
-        },
+        sendEmail: async (mailOptions) => sentEmails.push(mailOptions),
     });
 
-    assert.equal(otpModel.state.created.length, 1);
-    assert.equal(otpModel.state.created[0].email, 'user@example.com');
-    assert.equal(otpModel.state.created[0].purpose, 'registration');
-    assert.match(otpModel.state.created[0].otp, /^hash:/);
-    assert.equal(sentEmails.length, 1);
-    assert.equal(otpModel.state.deletedMany.length, 1);
+    assert.equal(otpModel.state.record.email, 'user@example.com');
+    assert.equal(otpModel.state.record.purpose, 'registration');
+    assert.match(otpModel.state.record.otp, /^hash:\d{6}$/);
+    assert.match(sentEmails[0].subject, /^OTP \d{6}$/);
+    assert.equal(otpModel.state.record.expiresAt.getTime(), 301000);
 });
 
-test('issueOtp cleans OTP records when provider send fails', async () => {
+test('issueOtp removes its stored code when delivery fails', async () => {
     const otpModel = createOtpModel();
 
     await assert.rejects(
@@ -65,133 +77,94 @@ test('issueOtp cleans OTP records when provider send fails', async () => {
             hash: async (raw) => `hash:${raw}`,
             buildMailOptions: () => ({ to: 'user@example.com', subject: 'OTP' }),
             sendEmail: async () => {
-                throw new Error('smtp failure');
+                throw new Error('provider failure');
             },
         }),
-        /smtp failure/
+        /provider failure/
     );
 
-    assert.equal(otpModel.state.deletedMany.length, 2);
+    assert.equal(otpModel.state.record, null);
 });
 
-test('verifyOtp handles missing record', async () => {
+test('verifyOtp rejects missing, malformed, expired, and incorrect codes', async () => {
     const otpModel = createOtpModel();
-    otpModel.state.record = null;
-
-    const result = await verifyOtp({
+    const missing = await verifyOtp({
         email: 'user@example.com',
         purpose: 'registration',
         otp: '123456',
         otpModel,
     });
+    assert.deepEqual(missing, { valid: false, reason: 'missing' });
 
-    assert.deepEqual(result, { valid: false, reason: 'missing' });
-});
-
-test('verifyOtp handles expired record and deletes it', async () => {
-    const otpModel = createOtpModel();
-    otpModel.state.record = { _id: '1', otp: 'hash', expiresAt: new Date('2020-01-01T00:00:00Z') };
-
-    const result = await verifyOtp({
+    otpModel.state.record = {
+        _id: 'expired',
+        otp: 'hash',
+        expiresAt: new Date('2020-01-01T00:00:00Z'),
+    };
+    const expired = await verifyOtp({
         email: 'user@example.com',
         purpose: 'registration',
         otp: '123456',
         otpModel,
         now: () => new Date('2020-01-01T00:00:01Z'),
     });
+    assert.deepEqual(expired, { valid: false, reason: 'expired' });
+    assert.equal(otpModel.state.record, null);
 
-    assert.deepEqual(result, { valid: false, reason: 'expired' });
-    assert.equal(otpModel.state.deletedOne.length, 1);
-});
+    otpModel.state.record = {
+        _id: 'active',
+        otp: 'hash',
+        expiresAt: new Date('2099-01-01T00:00:00Z'),
+    };
+    const malformed = await verifyOtp({
+        email: 'user@example.com',
+        purpose: 'registration',
+        otp: '12x',
+        otpModel,
+    });
+    assert.deepEqual(malformed, { valid: false, reason: 'invalid' });
 
-test('verifyOtp handles invalid OTP', async () => {
-    const otpModel = createOtpModel();
-    otpModel.state.record = { _id: '1', otp: 'hash', expiresAt: new Date('2099-01-01T00:00:00Z') };
-
-    const result = await verifyOtp({
+    const incorrect = await verifyOtp({
         email: 'user@example.com',
         purpose: 'registration',
         otp: '123456',
         otpModel,
         compare: async () => false,
     });
-
-    assert.deepEqual(result, { valid: false, reason: 'invalid' });
-    assert.equal(otpModel.state.deletedOne.length, 0);
+    assert.deepEqual(incorrect, { valid: false, reason: 'invalid' });
+    assert.equal(otpModel.state.record._id, 'active');
 });
 
-test('verifyOtp handles valid OTP and deletes record', async () => {
+test('verifyOtp consumes a correct code once, including concurrent submissions', async () => {
     const otpModel = createOtpModel();
-    otpModel.state.record = { _id: '1', otp: 'hash', expiresAt: new Date('2099-01-01T00:00:00Z') };
+    otpModel.state.record = {
+        _id: 'active',
+        otp: 'hash',
+        expiresAt: new Date('2099-01-01T00:00:00Z'),
+    };
 
-    const result = await verifyOtp({
+    const verify = () => verifyOtp({
         email: 'user@example.com',
         purpose: 'registration',
         otp: '123456',
         otpModel,
-        compare: async () => true,
-    });
-
-    assert.deepEqual(result, { valid: true });
-    assert.equal(otpModel.state.deletedOne.length, 1);
-});
-
-test('sendOtpEmailDirect sends directly via transporter and maps errors', async () => {
-    const sent = [];
-    await sendOtpEmailDirect(
-        { to: 'user@example.com', subject: 'OTP' },
-        () => ({
-            sendMail: async (mailOptions) => {
-                sent.push(mailOptions);
-            },
-        })
-    );
-    assert.equal(sent.length, 1);
-
-    await assert.rejects(
-        sendOtpEmailDirect(
-            { to: 'user@example.com' },
-            () => {
-                throw new EmailConfigError('Missing SMTP config');
-            }
-        ),
-        (err) => err.status === 503 && /Missing SMTP config/.test(err.message)
-    );
-
-    await assert.rejects(
-        sendOtpEmailDirect(
-            { to: 'user@example.com' },
-            () => ({
-                sendMail: async () => {
-                    throw new Error('connection refused');
-                },
-            })
-        ),
-        (err) => err.status === 502 && /Unable to send OTP email/.test(err.message)
-    );
-});
-
-test('verifyOtp trims whitespace and rejects empty/numeric OTP safely', async () => {
-    const otpModel = createOtpModel();
-    otpModel.state.record = { _id: '1', otp: 'hash:123456', expiresAt: new Date('2099-01-01T00:00:00Z') };
-
-    const blankRes = await verifyOtp({
-        email: 'user@example.com',
-        purpose: 'registration',
-        otp: '   ',
-        otpModel,
         compare: async () => {
-            throw new Error('should not compare blank otp');
+            await new Promise((resolve) => setImmediate(resolve));
+            return true;
         },
     });
-    assert.deepEqual(blankRes, { valid: false, reason: 'invalid' });
+    const results = await Promise.all([verify(), verify()]);
 
-    const trimmedRes = await verifyOtp({
-        email: ' USER@Example.com ',
-        purpose: ' registration ',
-        otp: ' 123456 ',
-        otpModel,
-        compare: async (raw, hash) => hash === `hash:${raw}`,
-    });
-    assert.deepEqual(trimmedRes, { valid: true });
+    assert.equal(results.filter((result) => result.valid).length, 1);
+    assert.equal(otpModel.state.record, null);
+    assert.deepEqual(await verify(), { valid: false, reason: 'missing' });
+});
+
+test('sendOtpEmailDirect maps provider errors to a safe delivery error', async () => {
+    await assert.rejects(
+        sendOtpEmailDirect({ to: 'user@example.com' }, async () => {
+            throw new Error('private provider details');
+        }),
+        (error) => error.status === 502 && /Unable to send OTP email/.test(error.message)
+    );
 });

@@ -1,7 +1,7 @@
 const { Queue } = require("bullmq");
 const { getRedisConfig, isRedisConfigured, getQueuePrefix } = require("../configs/redis");
-const { getTransporter } = require("../configs/nodemailer");
 const { EMAIL_QUEUE_NAME } = require("./constants");
+const sendEmail = require("../services/emailService");
 
 let emailQueue = null;
 
@@ -45,8 +45,7 @@ const initEmailQueue = (redisConfig) => {
 };
 
 const sendDirectEmail = async (mailOptions) => {
-    const transporter = getTransporter();
-    return transporter.sendMail(mailOptions);
+    return sendEmail(mailOptions);
 };
 
 const enqueueEmail = async (mailOptions, options = {}) => {

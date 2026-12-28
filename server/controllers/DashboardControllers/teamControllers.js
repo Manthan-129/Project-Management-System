@@ -6,7 +6,7 @@ const Notification = require('../../models/Notification');
 
 const TeamInvitation= require('../../models/TeamInvitation')
 const { enqueueEmail } = require('../../queues/emailQueue')
-const { getSenderAddress } = require('../../configs/nodemailer')
+const { getSenderAddress } = require('../../configs/emailConfig')
 const { createNotification } = require('../../utils/notificationService.js')
 const { teamInvitationTemplate }= require('../../utils/emailTemplates')
 const { emitToTeam, emitToUser } = require('../../configs/socket')

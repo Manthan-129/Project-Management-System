@@ -8,11 +8,10 @@ const Invite = require('../../models/Invite');
 const TeamInvitation = require('../../models/TeamInvitation');
 
 const User = require('../../models/User');
-const OTP = require('../../models/OTP');
 const bcrypt = require('bcrypt');
 const validator = require('validator');
-const { issueOtp } = require('../../services/otpService');
-const { getSenderAddress } = require('../../configs/nodemailer');
+const { issueOtp, verifyOtp } = require('../../services/otpService');
+const { getSenderAddress } = require('../../configs/emailConfig');
 const { updateEmailTemplate } = require('../../utils/emailTemplates.js');
 const { runInTransaction } = require('../../utils/transactionHelper.js');
 const { emitToUser, emitToAll } = require('../../configs/socket.js');
@@ -53,7 +52,6 @@ const updateUserEmailOTPRequest = async (req, res) => {
         await issueOtp({
             email: newEmail,
             purpose: UPDATE_EMAIL_PURPOSE,
-            expiryMinutes: 5,
             buildMailOptions: (otp, expiresInMinutes) => {
                 const tmpl = updateEmailTemplate(otp, expiresInMinutes);
                 return {
@@ -105,28 +103,25 @@ const verifyUpdateUserEmailOTP = async (req, res) => {
             return res.status(401).json({ success: false, message: "Incorrect password. Cannot verify email update." });
         }
 
-        const otpRecord = await OTP.findOne({ email: newEmail, purpose: UPDATE_EMAIL_PURPOSE }).sort({ createdAt: -1 });
-
-        if (!otpRecord) {
+        const otpVerification = await verifyOtp({
+            email: newEmail,
+            purpose: UPDATE_EMAIL_PURPOSE,
+            otp,
+        });
+        if (!otpVerification.valid) {
+            if (otpVerification.reason === "expired") {
+                return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
+            }
+            if (otpVerification.reason === "invalid") {
+                return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });
+            }
             return res.status(400).json({ success: false, message: "OTP expired or invalid" });
-        }
-
-        if (otpRecord.expiresAt < new Date()) {
-            return res.status(400).json({ success: false, message: "OTP has expired. Please request a new one." });
-        }
-
-        const normalizedOtp = String(otp ?? "").trim();
-        const isOTPValid = normalizedOtp ? await bcrypt.compare(normalizedOtp, otpRecord.otp) : false;
-
-        if (!isOTPValid) {
-            return res.status(400).json({ success: false, message: "Invalid OTP. Please try again." });
         }
 
         await runInTransaction(async (session) => {
             const opts = session ? { session } : {};
             user.email = newEmail;
             await user.save(opts);
-            await OTP.deleteOne({ _id: otpRecord._id }, opts);
         });
 
         return res.status(200).json({ success: true, message: "Email updated successfully" });
