@@ -13,7 +13,11 @@ test("production origins are explicit and do not trust hosting-provider suffixes
             CLIENT_URL: "https://app.example.com/",
             CORS_ALLOWED_ORIGINS: "https://admin.example.com, https://app.example.com",
         }),
-        ["https://app.example.com", "https://admin.example.com"]
+        [
+            "https://app.example.com",
+            "https://admin.example.com",
+            "https://project-management-system-sand.vercel.app",
+        ]
     );
 });
 

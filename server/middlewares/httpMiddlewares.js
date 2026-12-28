@@ -1,5 +1,7 @@
 const { randomUUID } = require("node:crypto");
 
+const PRODUCTION_CLIENT_ORIGIN = "https://project-management-system-sand.vercel.app";
+
 const getAllowedOrigins = (env = process.env) => {
     const configuredOrigins = [
         env.CLIENT_URL || "",
@@ -8,7 +10,9 @@ const getAllowedOrigins = (env = process.env) => {
         .map((origin) => origin.trim().replace(/\/+$/, ""))
         .filter(Boolean);
 
-    if (env.NODE_ENV !== "production") {
+    if (env.NODE_ENV === "production") {
+        configuredOrigins.push(PRODUCTION_CLIENT_ORIGIN);
+    } else {
         configuredOrigins.push(
             "http://localhost:5173",
             "http://localhost:5174",

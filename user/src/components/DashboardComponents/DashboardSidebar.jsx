@@ -13,7 +13,7 @@ const DashboardSidebar = () => {
 
     useEffect(()=> {
         const handleOutsideClick= (event)=> {
-            if(!notificationRef.current.contains(event.target)){
+            if(!notificationRef.current?.contains(event.target)){
                 setIsNotificationOpen(false);
             }
         };
